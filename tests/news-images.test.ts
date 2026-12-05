@@ -112,8 +112,11 @@ test("only published image references are public; draft media requires an admin 
     "@/core/domain/news/image": imageRules,
     "@/infrastructure/auth/current-user": { getCurrentUser: async () => role ? { role } : null },
     "@/infrastructure/database/prisma": { prisma: {
-      newsArticle: { findFirst: async () => published ? { id: "article" } : null },
-      newsImage: { findUnique: async () => { imageReads++; return { data: new Uint8Array([1]) }; } },
+      $queryRaw: async (sql: TemplateStringsArray) => {
+        if (sql.join("").includes("FROM NewsArticle")) return published ? [{ id: "article" }] : [];
+        imageReads++;
+        return [{ encoded: "UklGRg==" }];
+      },
     } },
   });
   const read = exports.readNewsImage as (id: string) => Promise<unknown>;
@@ -122,6 +125,7 @@ test("only published image references are public; draft media requires an admin 
   role = "USER"; assert.equal(await read(id), null);
   assert.equal(imageReads, 0);
   role = "ADMIN"; assert.ok(await read(id));
-  role = null; published = true; assert.ok(await read(id));
+  role = null; published = true;
+  assert.equal(Buffer.from((await read(id) as { data: Uint8Array }).data).toString(), "RIFF");
   assert.equal(imageReads, 2);
 });

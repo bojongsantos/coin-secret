@@ -28,10 +28,16 @@ export async function uploadNewsImage(actorId: string, request: Request) {
 export async function readNewsImage(id: string) {
   if (!validNewsImageId(id)) return null;
   const path = newsImagePath(id);
-  const published = await prisma.newsArticle.findFirst({ where: {
-    status: "PUBLISHED", publishedAt: { lte: new Date() },
-    OR: [{ coverUrl: { endsWith: path } }, { body: { contains: path } }],
-  }, select: { id: true } });
+  const [published] = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM NewsArticle
+    WHERE status = 'PUBLISHED' AND publishedAt <= UTC_TIMESTAMP(3)
+      AND (RIGHT(coverUrl, CHAR_LENGTH(${path})) = ${path} OR LOCATE(${path}, body) > 0)
+    LIMIT 1
+  `;
   if (!published && (await getCurrentUser())?.role !== "ADMIN") return null;
-  return prisma.newsImage.findUnique({ where: { id }, select: { data: true } });
+  // Read the blob as text across the driver boundary before decoding it.
+  const [image] = await prisma.$queryRaw<Array<{ encoded: string }>>`
+    SELECT TO_BASE64(data) AS encoded FROM NewsImage WHERE id = ${id} LIMIT 1
+  `;
+  return image ? { data: Buffer.from(image.encoded, "base64") } : null;
 }

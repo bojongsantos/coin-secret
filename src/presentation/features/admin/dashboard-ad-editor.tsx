@@ -55,7 +55,7 @@ export function DashboardAdEditor({ initialAd }: { initialAd: Ad | null }) {
   return (
     <section className="max-w-3xl space-y-5">
       <header><h1 className="text-xl font-semibold">Dashboard Ads</h1>
-        <p className="mt-1 text-sm text-muted">Manage the banner shown to signed-in Free accounts.</p></header>
+        <p className="mt-1 text-sm text-muted">Manage the banner shown to guests and Free accounts.</p></header>
       {saved && <img src={saved.image} alt={saved.alt} referrerPolicy="no-referrer" className="h-auto w-full rounded-xl" />}
       <form onSubmit={(event) => { event.preventDefault(); void persist(false); }}>
         <fieldset disabled={busy} className="space-y-4 rounded-xl border border-border bg-surface p-4">

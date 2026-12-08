@@ -9,7 +9,7 @@ const headers = { "Cache-Control": "private, no-store" };
 export async function GET() {
   try {
     const user = await getCurrentUser();
-    return Response.json({ ad: user?.plan === "FREE" ? await readDashboardAd() : null }, { headers });
+    return Response.json({ ad: !user || user.plan === "FREE" ? await readDashboardAd() : null }, { headers });
   } catch (error) {
     return apiError(error);
   }

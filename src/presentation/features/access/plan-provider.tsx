@@ -59,7 +59,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
         knownAuthenticated.current = data?.authenticated ?? false;
         setAuthenticated(data?.authenticated ?? false);
         setPlanState(data?.plan ?? "free");
-        setShowFreePlanAds(data?.authenticated === true && data.plan === "free");
+        setShowFreePlanAds(data?.plan === "free");
         setEntitlements(data?.access ?? {});
         setAccessExpiresAt(data?.plan === "premium" ? data.accessExpiresAt ?? null : null);
         if (data?.authenticated) setSessionExpired(false);

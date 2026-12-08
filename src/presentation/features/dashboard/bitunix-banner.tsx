@@ -21,7 +21,6 @@ function SponsoredBanner() {
 
   return (
     <aside aria-label="Sponsored" className="w-full max-w-[660px] self-center">
-      <p className="mb-1 text-xs text-muted">Sponsored</p>
       <a
         href={ad.href}
         target="_blank"

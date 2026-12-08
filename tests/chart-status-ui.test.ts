@@ -115,6 +115,7 @@ function renderClient(path: string, snapshot: Record<string, unknown>) {
     ["features/analysis/analysis-view", "AnalysisView"], ["features/analysis/chart-data-status", "ChartDataStatus"],
     ["features/dashboard/market-overview", "MarketOverview"], ["features/dashboard/top-setups-strip", "TopSetupsStrip"],
     ["features/signals/signals-board", "SignalsBoard"], ["layout/app-shell", "AppShell"], ["ui/reveal", "Reveal"],
+    ["features/dashboard/bitunix-banner", "BitunixBanner"],
   ]) dependencies[`@/presentation/${module}`] = { [name]: name };
   return Object.values(load(path, dependencies))[0]({ initialSymbol: "BTCUSDT", initialTimeframe: "15m" });
 }

@@ -1044,6 +1044,7 @@ test("the Overview refresh control uses market data and its own loading state", 
     ["features/analysis/chart-data-status", "ChartDataStatus"],
     ["features/dashboard/top-setups-strip", "TopSetupsStrip"], ["features/signals/signals-board", "SignalsBoard"],
     ["layout/app-shell", "AppShell"], ["ui/reveal", "Reveal"],
+    ["features/dashboard/bitunix-banner", "BitunixBanner"],
   ]) dependencies[`@/presentation/${module}`] = { [name]: name };
   const api = load("src/presentation/features/dashboard/dashboard-client.tsx", {}, dependencies);
   const tree = api.DashboardClient() as { props: { children: { props: { children: Array<{ props: { onRefresh: unknown; refreshing: boolean } }> } } } };

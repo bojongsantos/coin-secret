@@ -11,6 +11,7 @@ import { useSessionActivity } from "@/presentation/hooks/use-session-activity";
 interface PlanContextValue {
   authenticated: boolean;
   plan: Plan;
+  showFreePlanAds: boolean;
   canAccess: (feature: FeatureKey) => boolean;
 }
 
@@ -20,6 +21,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [authenticated, setAuthenticated] = useState(false);
   const [plan, setPlanState] = useState<Plan>("free");
+  const [showFreePlanAds, setShowFreePlanAds] = useState(false);
   const [entitlements, setEntitlements] = useState<Partial<Record<FeatureKey, boolean>>>({});
   const [sessionExpired, setSessionExpired] = useState(false);
   const [sessionEpoch, setSessionEpoch] = useState(0);
@@ -32,6 +34,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     knownAuthenticated.current = false;
     setSessionEpoch(sessionGeneration.current);
     setAuthenticated(false);
+    setShowFreePlanAds(false);
     setPlanState("free");
     setEntitlements({});
     setAccessExpiresAt(null);
@@ -56,6 +59,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
         knownAuthenticated.current = data?.authenticated ?? false;
         setAuthenticated(data?.authenticated ?? false);
         setPlanState(data?.plan ?? "free");
+        setShowFreePlanAds(data?.authenticated === true && data.plan === "free");
         setEntitlements(data?.access ?? {});
         setAccessExpiresAt(data?.plan === "premium" ? data.accessExpiresAt ?? null : null);
         if (data?.authenticated) setSessionExpired(false);
@@ -63,6 +67,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         if (generation !== sessionGeneration.current || request !== syncRequest.current) return;
         // A failed access read is not a logout. Keep the session deadline monitor alive.
+        setShowFreePlanAds(false);
         setPlanState("free");
         setEntitlements({});
       });
@@ -102,8 +107,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<PlanContextValue>(
-    () => ({ authenticated, plan, canAccess }),
-    [authenticated, plan, canAccess],
+    () => ({ authenticated, plan, canAccess, showFreePlanAds }),
+    [authenticated, plan, canAccess, showFreePlanAds],
   );
 
   const publicAuthPage = ["/login", "/register", "/forgot-password", "/reset-password", "/verify-email"].includes(pathname);

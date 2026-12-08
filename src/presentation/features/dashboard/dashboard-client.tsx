@@ -1,5 +1,7 @@
 "use client";
 
+import { BitunixBanner } from "@/presentation/features/dashboard/bitunix-banner";
+
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { rangeForTimeframe } from "@/core/application/market-data/history-plan";
@@ -95,6 +97,7 @@ export function DashboardClient() {
             lastUpdated={scanUpdated}
           />
 
+        <BitunixBanner />
         <section className="cs-panel flex flex-col gap-6 p-4 sm:p-5">
           <TopSetupsStrip
             stale={scanStale}

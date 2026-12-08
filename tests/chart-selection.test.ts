@@ -38,6 +38,7 @@ function harness(path: string) {
     ["features/analysis/analysis-view", "AnalysisView"], ["features/analysis/chart-data-status", "ChartDataStatus"],
     ["features/dashboard/market-overview", "MarketOverview"], ["features/dashboard/top-setups-strip", "TopSetupsStrip"],
     ["features/signals/signals-board", "SignalsBoard"], ["layout/app-shell", "AppShell"], ["ui/reveal", "Reveal"],
+    ["features/dashboard/bitunix-banner", "BitunixBanner"],
   ]) modules[`@/presentation/${module}`] = { [name]: name };
   const api: Record<string, (props: unknown) => unknown> = {};
   runInNewContext(ts.transpileModule(readFileSync(path, "utf8"), {

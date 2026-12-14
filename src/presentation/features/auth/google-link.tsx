@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { authClient } from "@/infrastructure/auth/auth-client";
 import { useT } from "@/presentation/hooks/use-translate";
+import { GoogleMark } from "@/presentation/features/auth/google-mark";
 
 export function GoogleLink({ linked, failed }: { linked: boolean; failed: boolean }) {
   const { t } = useT();
@@ -30,7 +31,8 @@ export function GoogleLink({ linked, failed }: { linked: boolean; failed: boolea
 
   return (
     <div className="mt-4">
-      <button type="button" disabled={pending} onClick={linkGoogle} className="rounded-lg border border-border px-3 py-2 text-sm font-semibold disabled:opacity-60">
+      <button type="button" disabled={pending} onClick={linkGoogle} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold disabled:opacity-60">
+        <GoogleMark />
         {t("auth.googleLink")}
       </button>
       {error && <p role="alert" className="mt-2 text-sm text-negative">{t("auth.googleLinkFailed")}</p>}

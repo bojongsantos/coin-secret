@@ -9,6 +9,7 @@ import { safeRedirectPath } from "@/shared/lib/safe-redirect";
 import { BrandLockup, BRAND_NAME } from "@/presentation/ui/brand-logo";
 import { useT } from "@/presentation/hooks/use-translate";
 import { PasswordField } from "@/presentation/ui/password-field";
+import { GoogleMark } from "@/presentation/features/auth/google-mark";
 import { REGISTRATION_TRIAL_DAYS } from "@/core/domain/access/subscription";
 
 export function AuthForm({ mode, googleEnabled = false }: { mode: "login" | "register"; googleEnabled?: boolean }) {
@@ -97,7 +98,8 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "login" | "reg
           <button disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent to-accent-blue py-2.5 text-sm font-bold text-white disabled:opacity-60">{loading && <Loader2 className="size-4 animate-spin" />}{t(mode === "login" ? "account.signIn" : "account.signUp")}</button>
         </form>
         {googleEnabled && (
-          <button type="button" disabled={loading} onClick={signInWithGoogle} className="mt-3 w-full rounded-lg border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
+          <button type="button" disabled={loading} onClick={signInWithGoogle} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
+            <GoogleMark />
             {t("auth.googleContinue")}
           </button>
         )}

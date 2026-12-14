@@ -11,6 +11,7 @@ import { createFixedWindowLimiter } from "@/core/application/rate-limit/fixed-wi
 
 const minute = 60_000;
 const hour = 60 * minute;
+const userLimits = sessionLimits("USER");
 const initialTime = Date.UTC(2026, 9, 8, 0);
 type Session = { id: string; createdAt: Date; updatedAt: Date; expiresAt: Date };
 type Result = { session: Session; user: { id: string; role: string; emailVerified: boolean } };
@@ -28,7 +29,7 @@ function load(path: string, dependencies: Record<string, unknown>, extra: Record
 
 function boundary(role = "USER") {
   let now = initialTime;
-  let row: Result | null = { session: { id: "fixture-session", createdAt: new Date(now), updatedAt: new Date(now), expiresAt: new Date(now + 7 * 24 * hour) }, user: { id: "fixture-user", role, emailVerified: true } };
+  let row: Result | null = { session: { id: "fixture-session", createdAt: new Date(now), updatedAt: new Date(now), expiresAt: new Date(now + userLimits.absoluteMs + hour) }, user: { id: "fixture-user", role, emailVerified: true } };
   let afterRead: (() => void) | undefined;
   let beforeUpdate: (() => void) | undefined;
   const reads: unknown[] = [];
@@ -89,10 +90,10 @@ test("background reads never renew idle activity and reject at the exact deadlin
 
 test("human activity renews a live session but cannot revive an expired session", async () => {
   const f = boundary();
-  f.advance(29 * minute);
+  f.advance(userLimits.idleMs - minute);
   assert.ok(await f.activity());
   const touched = f.row()!.session.updatedAt.getTime();
-  f.advance(29 * minute);
+  f.advance(userLimits.idleMs - minute);
   assert.ok(await f.get());
   assert.equal(f.row()!.session.updatedAt.getTime(), touched);
   f.advance(minute);
@@ -105,10 +106,10 @@ test("session expiry cannot be bypassed by a touch crossing idle or absolute exp
   for (const type of ["idle", "absolute"] as const) {
     const f = boundary();
     if (type === "absolute") {
-      f.advance(24 * hour - minute);
-      f.row()!.session.updatedAt = new Date(initialTime + 24 * hour - minute);
+      f.advance(userLimits.absoluteMs - minute);
+      f.row()!.session.updatedAt = new Date(initialTime + userLimits.absoluteMs - minute);
     }
-    f.beforeUpdate(() => f.advance(type === "idle" ? 30 * minute : minute));
+    f.beforeUpdate(() => f.advance(type === "idle" ? userLimits.idleMs : minute));
     // A request timestamp is captured before the DB write. Expiry is enforced
     // again on the next read; the absolute deadline is never moved by a touch.
     await f.activity();
@@ -119,8 +120,8 @@ test("session expiry cannot be bypassed by a touch crossing idle or absolute exp
 
 test("a concurrent legitimate activity update is not deleted by a stale expiry read", async () => {
   const f = boundary();
-  f.advance(30 * minute);
-  f.afterRead(() => { f.row()!.session.updatedAt = new Date(initialTime + 30 * minute); });
+  f.advance(userLimits.idleMs);
+  f.afterRead(() => { f.row()!.session.updatedAt = new Date(initialTime + userLimits.idleMs); });
   assert.ok(await f.get());
   assert.ok(f.row());
   assert.equal(f.deletes.length, 1);
@@ -163,7 +164,7 @@ test("native auth GET and mutation handlers cannot consume an expired cookie ses
     "@/infrastructure/auth/active-session": { getActiveSession: f.get },
     "@/shared/server/http": http,
   }, { process: { env: { NODE_ENV: "production" } }, TextDecoder, Uint8Array });
-  f.advance(30 * minute);
+  f.advance(userLimits.idleMs);
   const get = route.GET as (request: Request) => Promise<Response>;
   const post = route.POST as (request: Request) => Promise<Response>;
   const headers = { cookie: "__Secure-coinsecret.session_token=fixture", "content-type": "application/json" };

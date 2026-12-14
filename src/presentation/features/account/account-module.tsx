@@ -37,7 +37,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-export function AccountModule({ user }: { user: CurrentUserDto }) {
+export function AccountModule({ user, googleLink }: { user: CurrentUserDto; googleLink?: React.ReactNode }) {
   const { t, locale } = useT();
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -103,6 +103,7 @@ export function AccountModule({ user }: { user: CurrentUserDto }) {
         </section>
 
         <Card title={t("billing.profile")}>
+          {googleLink}
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label={t("auth.name")}>{user.name}</Field>
             <Field label={t("auth.email")}>

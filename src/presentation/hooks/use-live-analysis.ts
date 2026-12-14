@@ -380,7 +380,7 @@ export function useLiveAnalysis(
         base,
         "USDT",
         timeframe,
-        selectedExchange === "bybit" ? "Bybit" : "Binance",
+        selectedExchange === "bitunix" ? "Bitunix" : selectedExchange === "bybit" ? "Bybit" : "Binance",
         analysisCandles,
         ticker,
         publishedRef.current,

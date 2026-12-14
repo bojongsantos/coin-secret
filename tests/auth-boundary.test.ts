@@ -146,8 +146,24 @@ function configuredAuth(sent: { email: string; html: string }[], throttle: (emai
     "@/infrastructure/auth/password-reset-throttle": { passwordResetThrottle: throttle },
     "@/infrastructure/auth/registration-trial": { initializeRegistrationTrial },
     "@/infrastructure/auth/registration-email": { registrationEmailIssue },
+    "@/infrastructure/auth/google-config": { googleProvider: { clientId: "fixture", clientSecret: "fixture", disableImplicitSignUp: true } },
+    "@/core/domain/identity/session-policy": { sessionLimits: () => ({ absoluteMs: 30 * 86_400_000 }) },
   }).auth as Parameters<typeof betterAuth>[0];
 }
+
+test("Google requires explicit same-email linking and verified provisioning", async () => {
+  const configured = configuredAuth([], async () => 0, async () => {});
+  assert.equal(configured?.account?.accountLinking?.disableImplicitLinking, true);
+  assert.equal(configured?.account?.accountLinking?.allowDifferentEmails, false);
+  assert.equal(configured?.account?.encryptOAuthTokens, true);
+  assert.equal(configured?.session?.expiresIn, 30 * 86_400);
+  const validate = configured?.user?.validateUserInfo;
+  assert.ok(validate);
+  const source = { action: "create-user", method: "oauth", oauth: { providerId: "google" } } as const;
+  const context = {} as Parameters<typeof validate>[1];
+  const result = await validate({ user: { email: "user@example.invalid", emailVerified: false }, source }, context);
+  assert.equal(result?.error, "GOOGLE_EMAIL_NOT_VERIFIED");
+});
 
 test("actual auth configuration uses one 6-digit reset email, revokes sessions and retains verify-then-login", async () => {
   const sent: { email: string; html: string }[] = [];

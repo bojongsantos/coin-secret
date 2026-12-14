@@ -98,7 +98,7 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "login" | "reg
           <button disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent to-accent-blue py-2.5 text-sm font-bold text-white disabled:opacity-60">{loading && <Loader2 className="size-4 animate-spin" />}{t(mode === "login" ? "account.signIn" : "account.signUp")}</button>
         </form>
         {googleEnabled && (
-          <button type="button" disabled={loading} onClick={signInWithGoogle} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
+          <button type="button" disabled={loading} onClick={signInWithGoogle} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-[#dadce0] bg-white px-3 py-2.5 text-sm font-semibold text-[#1f1f1f] enabled:hover:border-[#8ab4f8] disabled:opacity-60">
             <GoogleMark />
             {t("auth.googleContinue")}
           </button>

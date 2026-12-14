@@ -325,6 +325,7 @@ test("unverified login offers verification without sending mail or creating a se
     "@/presentation/ui/brand-logo": { BrandLockup: "brand", BRAND_NAME: "CoinSecret" },
     "@/presentation/hooks/use-translate": { useT: () => ({ t: (key: string) => key }) },
     "@/presentation/ui/password-field": { PasswordField: "password" },
+    "@/presentation/features/auth/google-mark": { GoogleMark: "google-mark" },
     "@/core/domain/access/subscription": subscriptionRules,
   }, { URLSearchParams }).AuthForm as (props: { mode: string }) => unknown;
   const render = () => { cursor = 0; return nodes(component({ mode: "login" })); };

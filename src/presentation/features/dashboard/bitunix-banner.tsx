@@ -20,7 +20,7 @@ function SponsoredBanner() {
   if (!ad) return null;
 
   return (
-    <aside aria-label="Sponsored" className="w-full max-w-[660px] self-center">
+    <aside aria-label="Sponsored" className="w-full">
       <a
         href={ad.href}
         target="_blank"

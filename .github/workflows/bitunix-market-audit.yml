@@ -1,0 +1,25 @@
+name: Bitunix market audit
+on:
+  push:
+    branches: [codex/bitunix-market]
+    paths:
+      - .github/workflows/bitunix-market-audit.yml
+      - scripts/check-bitunix-market.ts
+      - src/infrastructure/market-data/bitunix-client.ts
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npx --yes tsx@4.23.12 scripts/check-bitunix-market.ts > bitunix-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bitunix-market-audit
+          path: bitunix-audit.json

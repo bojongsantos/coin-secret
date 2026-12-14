@@ -24,4 +24,5 @@ export interface MarketDataPort {
 export interface MarketDataSource {
   exchange: MarketExchange | null;
   marketData: MarketDataPort;
+  pinnedOnly?: boolean;
 }

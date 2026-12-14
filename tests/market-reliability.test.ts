@@ -504,7 +504,7 @@ function captureQueue(kind: "entry" | "result", busy = false) {
       trackedSetup: {
         findMany: async (query: { where: { archivedAt: null; exchange: { in: string[] }; firstStatus?: string; OR: Array<{ resultCheckedAt: null | { lte: Date } }> }; take: number }) => {
           assert.equal(query.where.archivedAt, null, "archived setups must stay out of both proof queues");
-          assert.deepEqual(Array.from(query.where.exchange.in), ["binance", "bybit"], "proofs require a recorded exchange");
+          assert.deepEqual(Array.from(query.where.exchange.in), ["binance", "bybit", "bitunix"], "proofs require a recorded exchange");
           assert.equal(query.where.OR.length, 2, "capture reads must honor the backoff window");
           const cutoff = query.where.OR[1].resultCheckedAt?.lte.getTime() ?? -Infinity;
           return rows.filter((row) => row.archivedAt === null && query.where.exchange.in.includes(row.exchange ?? "") &&

@@ -30,7 +30,7 @@ export function ScannerView({ data, total = data.length, loading, onRun }: Scann
             Market Scanner – Best Opportunities Today
           </h2>
           <p className="mt-0.5 text-[12px] text-muted">
-            {total} setup aktif ditemukan pada Binance.
+            {total} setup aktif ditemukan.
           </p>
         </div>
         <button

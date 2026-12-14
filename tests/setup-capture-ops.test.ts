@@ -205,7 +205,7 @@ function captureService(options: {
         isTerminalSetupStatus: (status: string) => ["Target 2 reached", "Invalidated (SL hit)", "Missed"].includes(status),
         traceSetupLifecycle: () => ({ status: "Target 2 reached", filledIndex: 1, target2Index: 2, stopIndex: null }),
       };
-      if (name.endsWith("/exchange")) return { isMarketExchange: () => true };
+      if (name.endsWith("/exchange")) return { isMarketExchange: () => true, MARKET_EXCHANGES: ["binance", "bybit", "bitunix"] };
       if (name.endsWith("/capture-trigger")) return { isFilledStatus: () => true };
       if (name.endsWith("/proof-image")) return { proofWindow: () => ({ from: 0, to: 3 }) };
       if (name.endsWith("/active-setup-store")) return { activeSetupStore: {} };

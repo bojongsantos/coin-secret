@@ -12,6 +12,7 @@ import { createPublishedBoardReader } from "@/core/application/scanner/published
 import type { SdScanHit, SdScanResult } from "@/core/application/scanner/supply-demand-scan-service";
 import { visibleSignalsFor } from "@/core/domain/analysis/signal-display";
 import { sourcesForMarketData } from "@/core/application/market-data/source-selection";
+import { MARKET_EXCHANGES } from "@/core/domain/market/exchange";
 import { ACTIVE_SETUP_STATUSES } from "@/core/domain/analysis/supply-demand";
 import { setupSignature } from "@/core/domain/analysis/setup-signature";
 import { createScanCache } from "@/core/application/scanner/scan-cache";
@@ -317,6 +318,7 @@ test("published metadata gives the actual narrow read helper room for a native c
     zod: { z },
     "@/config/default-watchlist": { DEFAULT_WATCHLIST },
     "@/core/application/market-data/source-selection": { sourcesForMarketData },
+    "@/core/domain/market/exchange": { MARKET_EXCHANGES },
     "@/core/domain/analysis/supply-demand": { ACTIVE_SETUP_STATUSES },
     "@/core/domain/analysis/setup-signature": { setupSignature },
     "@/core/application/scanner/supply-demand-scan-service": { runSdScanCached: async () => { throw new Error("unexpected market scan"); } },

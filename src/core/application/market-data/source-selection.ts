@@ -58,7 +58,7 @@ export async function loadMarketSnapshot(
 ): Promise<MarketSnapshot> {
   const candidates = pinnedExchange
     ? sources.filter((source) => source.exchange === pinnedExchange)
-    : sources;
+    : sources.filter((source) => !source.pinnedOnly);
   for (const source of candidates) {
     query.signal?.throwIfAborted();
     let batch: ReadonlyMap<string, MarketTicker> | undefined;

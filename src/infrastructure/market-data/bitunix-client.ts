@@ -6,14 +6,17 @@ const baseUrl = "https://fapi.bitunix.com";
 const label = "Bitunix";
 const pageSize = 200;
 const intervals: Record<Timeframe, string> = { "15m": "15m", "1H": "1h", "4H": "4h", "1D": "1d" };
+const intervalMs: Record<Timeframe, number> = { "15m": 900_000, "1H": 3_600_000, "4H": 14_400_000, "1D": 86_400_000 };
 type Fields = Record<string, unknown>;
+const recentWindows = new Map<string, { bucket: number; candles: Candle[] }>();
+const recentWindowCapacity = 512;
 
 // Space requests from concurrent workers below the documented 10 requests/s/IP.
 let nextRequestAt = 0;
 
 async function request(path: string, signal?: AbortSignal): Promise<Fields[]> {
   signal?.throwIfAborted();
-  const now = Date.now();
+  const now = performance.now();
   const wait = Math.max(0, nextRequestAt - now);
   nextRequestAt = now + wait + 125;
   if (wait) {
@@ -56,8 +59,7 @@ function toTicker(row: Fields): MarketTicker {
   };
 }
 
-export async function fetchBitunixKlines(query: KlineQuery): Promise<Candle[]> {
-  const limit = Math.max(1, Math.min(1_000, Math.floor(query.limit ?? pageSize)));
+async function readKlines(query: KlineQuery, limit: number): Promise<Candle[]> {
   const candles = new Map<number, Candle>();
   let endTime = query.endTime === undefined ? undefined : Math.floor(query.endTime) + 1;
   while (candles.size < limit) {
@@ -90,6 +92,44 @@ export async function fetchBitunixKlines(query: KlineQuery): Promise<Candle[]> {
     endTime = earliest;
   }
   return [...candles.values()].sort((a, b) => a.time - b.time).slice(-limit);
+}
+
+export async function fetchBitunixKlines(query: KlineQuery): Promise<Candle[]> {
+  query.signal?.throwIfAborted();
+  const limit = Math.max(1, Math.min(1_000, Math.floor(query.limit ?? pageSize)));
+  if (query.startTime !== undefined || query.endTime !== undefined) return readKlines(query, limit);
+
+  const key = `${query.symbol}:${query.timeframe}`;
+  const step = intervalMs[query.timeframe];
+  const bucket = Math.floor(Date.now() / step);
+  const cached = recentWindows.get(key);
+  let candles: Candle[] | undefined;
+  if (cached && cached.candles.length >= limit) {
+    const elapsed = bucket - cached.bucket;
+    if (elapsed === 0) return cached.candles.slice(-limit);
+    if (elapsed > 0 && elapsed < pageSize) {
+      const updated = await readKlines(query, elapsed + 1);
+      const previous = cached.candles.at(-1);
+      if (previous && updated[0]?.time === previous.time && updated.length === elapsed + 1) {
+        candles = [...cached.candles.slice(0, -1), ...updated].slice(-cached.candles.length);
+      }
+    }
+  }
+  candles ??= await readKlines(query, limit);
+
+  // Market updates can land while a shorter window is being fetched.
+  // A concurrent narrow or stale response cannot evict a better cached read.
+  const latest = recentWindows.get(key);
+  if (candles.at(-1)?.time === (bucket - 1) * step / 1_000 &&
+    (!latest || latest.bucket < bucket || (latest.bucket === bucket && latest.candles.length <= candles.length))) {
+    recentWindows.delete(key);
+    recentWindows.set(key, { bucket, candles });
+    if (recentWindows.size > recentWindowCapacity) {
+      const oldest = recentWindows.keys().next().value;
+      if (oldest !== undefined) recentWindows.delete(oldest);
+    }
+  }
+  return candles.slice(-limit);
 }
 
 export async function fetchBitunixUsdtSymbols(signal?: AbortSignal): Promise<string[]> {

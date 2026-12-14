@@ -24,7 +24,12 @@ async function main() {
     return { symbol, hasTicker: tickers.has(symbol), logoCandidates: coinIconSources(symbol.replace(/USDT$/, "")), timeframes };
   }, 4);
   const missing = DEFAULT_WATCHLIST.filter((symbol) => !catalog.has(symbol));
-  console.log(JSON.stringify({ requested: DEFAULT_WATCHLIST.length, covered: covered.length, missing, rows }, null, 2));
+  // These are candidates for manual contract/unit verification, never aliases
+  // applied by the scanner on the basis of a similar symbol alone.
+  const possibleAliases = Object.fromEntries(missing.map((symbol) => [
+    symbol, [...catalog].filter((candidate) => /^(?:1K|1000|10000|1000000|1M)$/.test(candidate.slice(0, -symbol.length)) && candidate.endsWith(symbol)),
+  ]));
+  console.log(JSON.stringify({ requested: DEFAULT_WATCHLIST.length, covered: covered.length, missing, possibleAliases, rows }, null, 2));
   if (missing.length || rows.some((row) => !row.hasTicker || row.timeframes.some(({ status }) => status === "data_unavailable" || status === "insufficient_history"))) {
     process.exitCode = 1;
   }

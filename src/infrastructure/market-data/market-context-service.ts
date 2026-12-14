@@ -85,7 +85,7 @@ async function externalJson<T>(url: string, signal: AbortSignal): Promise<T> {
 
 /** Keep both overview prices on one venue, with time left for its fallback. */
 async function fetchSpotPair(budget: AbortSignal) {
-  for (const source of sourcesForMarketData(marketData)) {
+  for (const source of sourcesForMarketData(marketData).filter(({ exchange }) => exchange !== "bitunix")) {
     if (budget.aborted) break;
     const started = performance.now();
     const controller = new AbortController();

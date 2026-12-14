@@ -53,6 +53,30 @@ test("Bitunix catalog keeps trading USDT pairs and ticker uses traded price and 
   assert.ok(Math.abs(ticker.priceChangePercent - 10) < 1e-9);
 });
 
+test("recent Bitunix history reuses closed candles and fetches only newly closed bars", async (t) => {
+  let now = end;
+  t.mock.method(Date, "now", () => now);
+  const limits: number[] = [];
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    const params = new URL(input).searchParams;
+    const count = Number(params.get("limit"));
+    limits.push(count);
+    const before = Number(params.get("endTime") ?? now);
+    return Response.json({ code: 0, data: Array.from({ length: count }, (_, index) => ({
+      time: before - (index + 1) * step,
+      open: "98", high: "102", low: "97", close: "101", baseVol: "5",
+    })) });
+  });
+  const query = { symbol: "ETHUSDT", timeframe: "15m" as const, limit: 3 };
+  const first = await fetchBitunixKlines(query);
+  assert.deepEqual(await fetchBitunixKlines(query), first);
+  now += step;
+  const next = await fetchBitunixKlines(query);
+  assert.deepEqual(limits, [3, 2]);
+  assert.deepEqual(next.slice(0, 2), first.slice(1));
+  assert.equal(next.at(-1)?.time, end / 1_000);
+});
+
 test("a retired feed is still available for a pinned setup without taking over new signals", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({
     code: 0,

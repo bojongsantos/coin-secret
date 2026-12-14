@@ -5,6 +5,7 @@ import type { MarketExchange } from "@/core/domain/market/exchange";
 import { binanceMarketData, fetchSpotUsdtSymbols } from "@/infrastructure/market-data/binance-client";
 import { bybitMarketData, fetchBybitSpotUsdtSymbols } from "@/infrastructure/market-data/bybit-client";
 import { bitunixMarketData, fetchBitunixUsdtSymbols } from "@/infrastructure/market-data/bitunix-client";
+import { bitunixBrowserMarketData } from "@/infrastructure/market-data/bitunix-browser-client";
 
 const useBitunix = process.env.NEXT_PUBLIC_SIGNAL_EXCHANGE === "bitunix";
 
@@ -16,7 +17,11 @@ const useBitunix = process.env.NEXT_PUBLIC_SIGNAL_EXCHANGE === "bitunix";
  * original adapter in both modes.
  */
 export const marketDataSources: readonly MarketDataSource[] = [
-  { exchange: "bitunix", marketData: bitunixMarketData, pinnedOnly: !useBitunix },
+  {
+    exchange: "bitunix",
+    marketData: typeof window === "undefined" ? bitunixMarketData : bitunixBrowserMarketData,
+    pinnedOnly: !useBitunix,
+  },
   { exchange: "binance", marketData: binanceMarketData, pinnedOnly: useBitunix },
   { exchange: "bybit", marketData: bybitMarketData, pinnedOnly: useBitunix },
 ];

@@ -2,7 +2,7 @@
 export function sessionLimits(role: string) {
   return role === "ADMIN"
     ? { idleMs: 15 * 60_000, absoluteMs: 8 * 60 * 60_000 }
-    : { idleMs: 30 * 60_000, absoluteMs: 24 * 60 * 60_000 };
+    : { idleMs: 7 * 24 * 60 * 60_000, absoluteMs: 30 * 24 * 60 * 60_000 };
 }
 
 export function sessionDeadline(

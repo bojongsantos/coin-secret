@@ -375,6 +375,11 @@ export const MESSAGES = {
   "auth.noAccount": { id: "Belum memiliki akun?", en: "No account yet?" },
   "auth.haveAccount": { id: "Sudah memiliki akun?", en: "Already have an account?" },
   "auth.failed": { id: "Autentikasi gagal.", en: "Authentication failed." },
+  "auth.googleContinue": { id: "Lanjutkan dengan Google", en: "Continue with Google" },
+  "auth.googleLink": { id: "Hubungkan akun Google", en: "Link Google account" },
+  "auth.googleLinked": { id: "Akun Google terhubung.", en: "Google account linked." },
+  "auth.googleFailed": { id: "Google gagal masuk. Jika sudah punya akun CoinSecret, masuk dengan email lalu hubungkan Google di pengaturan akun.", en: "Google sign-in failed. If you already have a CoinSecret account, sign in by email and link Google in account settings." },
+  "auth.googleLinkFailed": { id: "Google gagal dihubungkan. Pilih akun Google terverifikasi dengan email yang sama.", en: "Google linking failed. Choose a verified Google account with the same email." },
   "auth.unavailable": { id: "Layanan login sementara tidak tersedia. Silakan coba lagi sebentar.", en: "Sign-in is temporarily unavailable. Please try again shortly." },
 
   // ----------------------------------------------------------------- billing

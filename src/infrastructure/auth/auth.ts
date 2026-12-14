@@ -11,6 +11,8 @@ import { resolveTrustedOrigins } from "@/shared/lib/trusted-origins";
 import { passwordResetThrottle } from "@/infrastructure/auth/password-reset-throttle";
 import { initializeRegistrationTrial } from "@/infrastructure/auth/registration-trial";
 import { registrationEmailIssue } from "@/infrastructure/auth/registration-email";
+import { googleProvider } from "@/infrastructure/auth/google-config";
+import { sessionLimits } from "@/core/domain/identity/session-policy";
 import { z } from "zod";
 
 const appUrl = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
@@ -41,6 +43,11 @@ export const auth = betterAuth({
     lanAddresses: development ? localIPv4Addresses() : [],
   }),
   database: prismaAdapter(prisma, { provider: "mysql" }),
+  socialProviders: googleProvider ? { google: googleProvider } : {},
+  account: {
+    encryptOAuthTokens: true,
+    accountLinking: { disableImplicitLinking: true, allowDifferentEmails: false },
+  },
   databaseHooks: {
     user: { create: { after: async (user) => initializeRegistrationTrial(user.id) } },
   },
@@ -117,6 +124,13 @@ export const auth = betterAuth({
     },
   })],
   user: {
+    async validateUserInfo({ user, source }) {
+      if (source.oauth?.providerId !== "google") return;
+      if (!user.emailVerified || !user.email) return { error: "GOOGLE_EMAIL_NOT_VERIFIED" };
+      if (source.action === "create-user" && await registrationEmailIssue(user.email)) {
+        return { error: "EMAIL_DOMAIN_NOT_ALLOWED" };
+      }
+    },
     additionalFields: {
       role: {
         type: "string",
@@ -133,7 +147,7 @@ export const auth = betterAuth({
     },
   },
   session: {
-    expiresIn: 60 * 60 * 24,
+    expiresIn: sessionLimits("USER").absoluteMs / 1_000,
     // updatedAt is advanced only by our explicit interaction endpoint.
     // Passive reads must not keep an unattended account signed in.
     disableSessionRefresh: true,

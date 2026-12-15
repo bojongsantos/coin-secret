@@ -9,6 +9,10 @@ export function sourcesForMarketData(marketData: MarketDataPort): readonly Marke
   return marketData.sources ?? [{ exchange: null, marketData }];
 }
 
+export function sourcesForNewSetups(sources: readonly MarketDataSource[]): readonly MarketDataSource[] {
+  return sources.filter((source) => !source.pinnedOnly);
+}
+
 export function pinnedMarketData(sources: readonly MarketDataSource[], exchange: MarketExchange): MarketDataPort {
   const source = sources.find((candidate) => candidate.exchange === exchange);
   if (!source) throw new Error(`${exchange} market data unavailable`);
@@ -58,7 +62,7 @@ export async function loadMarketSnapshot(
 ): Promise<MarketSnapshot> {
   const candidates = pinnedExchange
     ? sources.filter((source) => source.exchange === pinnedExchange)
-    : sources;
+    : sourcesForNewSetups(sources);
   for (const source of candidates) {
     query.signal?.throwIfAborted();
     let batch: ReadonlyMap<string, MarketTicker> | undefined;

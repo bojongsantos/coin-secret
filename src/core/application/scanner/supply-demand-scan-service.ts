@@ -281,6 +281,9 @@ export async function runSdScan(
           // Finished on this pass. Remembered immediately so the fall-through
           // below cannot re-publish it before the store has been written.
           retired.add(zoneKey(symbol, held.timeframe, held.direction, held.zoneBaseTime));
+          // Commit the outcome on its original feed. A later scan can publish
+          // the replacement on the currently selected exchange.
+          if (snapshot.pinnedOnly) return;
         }
 
         // Nothing held: look across every timeframe and take the best read.

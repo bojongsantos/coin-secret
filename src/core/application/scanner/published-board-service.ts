@@ -6,6 +6,7 @@ import type { SignalsSnapshot, SignalsSnapshotPort } from "@/core/application/po
 import { sourcesForMarketData } from "@/core/application/market-data/source-selection";
 import { ACTIVE_SETUP_STATUSES } from "@/core/domain/analysis/supply-demand";
 import { setupSignature } from "@/core/domain/analysis/setup-signature";
+import { MARKET_EXCHANGES } from "@/core/domain/market/exchange";
 import { runSdScanCached, type SdScanHit, type SdScanResult } from "@/core/application/scanner/supply-demand-scan-service";
 import { createScanCache } from "@/core/application/scanner/scan-cache";
 
@@ -14,7 +15,11 @@ const MAX_AGE_MS = 60 * 60_000;
 const FAILURE_BACKOFF_MS = 15_000;
 const METADATA_READ_BUDGET_MS = 25_000;
 const REFRESH_RESERVATION_MS = 120_000;
-const exchange = z.enum(["binance", "bybit"]);
+const exchange = z.enum(MARKET_EXCHANGES);
+
+function publicationSources(marketData: MarketDataPort) {
+  return sourcesForMarketData(marketData).filter((source) => !source.pinnedOnly).map((source) => source.exchange);
+}
 const finite = z.number().finite();
 const price = finite.positive();
 const hitSchema = z.object({
@@ -68,12 +73,13 @@ export function parseSignalsSnapshot(value: unknown, marketData: MarketDataPort)
   if (!parsed.success) return;
   const snapshot = parsed.data;
   if (!sameList(snapshot.symbols, DEFAULT_WATCHLIST)
-    || !sameList(snapshot.sources, sourcesForMarketData(marketData).map((source) => source.exchange))) return;
+    || !sameList(snapshot.sources, publicationSources(marketData))) return;
+  const availableExchanges = new Set(sourcesForMarketData(marketData).map((source) => source.exchange));
   const market = new Map(snapshot.result.market.map((row) => [row.symbol, row]));
   const hits = [...snapshot.result.demand, ...snapshot.result.supply];
   if (market.size !== DEFAULT_WATCHLIST.length || snapshot.result.market.length !== market.size
     || DEFAULT_WATCHLIST.some((symbol) => !market.has(symbol))
-    || snapshot.result.market.some((row) => !snapshot.sources.includes(row.exchange))
+    || snapshot.result.market.some((row) => !availableExchanges.has(row.exchange))
     || new Set(hits.map((hit) => hit.symbol)).size !== hits.length
     || hits.some((hit) => market.get(hit.symbol)?.exchange !== hit.exchange)
     || snapshot.result.demand.some((hit) => hit.direction !== "long" || hit.zoneType !== "demand")
@@ -169,7 +175,7 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
         result = coordinated.value;
         const snapshot = parseSignalsSnapshot({
           version: 1, symbols: [...input.symbols],
-          sources: sourcesForMarketData(input.marketData).map((source) => source.exchange), result,
+          sources: publicationSources(input.marketData), result,
         }, input.marketData);
         if (snapshot) {
           if (!latest || !sameIdentity(latest.identity, input) || !parseSignalsSnapshot(latest.snapshot, input.marketData)

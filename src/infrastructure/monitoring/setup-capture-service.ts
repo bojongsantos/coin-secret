@@ -5,7 +5,7 @@ import { refreshPublishedBoard } from "@/core/application/scanner/published-boar
 import { publishedBaseIndex, publishedScanLimit } from "@/core/domain/analysis/supply-demand";
 import { fetchPublishedCandles } from "@/core/application/market-data/source-selection";
 import { isTerminalSetupStatus, traceSetupLifecycle } from "@/core/domain/analysis/setup-lifecycle";
-import { isMarketExchange } from "@/core/domain/market/exchange";
+import { isMarketExchange, MARKET_EXCHANGES } from "@/core/domain/market/exchange";
 import type { Candle, SetupDirection, Timeframe } from "@/core/domain/models";
 import { isFilledStatus } from "@/core/domain/promo/capture-trigger";
 import { proofWindow, type ProofInput } from "@/core/domain/promo/proof-image";
@@ -158,7 +158,7 @@ async function captureEntries(now: Date, report: SetupCaptureReport): Promise<nu
   const candidates = await prisma.trackedSetup.findMany({
     where: {
       archivedAt: null,
-      exchange: { in: ["binance", "bybit"] },
+      exchange: { in: [...MARKET_EXCHANGES] },
       firstStatus: "Limit Order",
       // Lost or missed plans never earn entry proof. Keep target-two winners
       // eligible so a delayed sweep can still recover their missing entry.
@@ -290,7 +290,7 @@ async function resolveResults(now: Date): Promise<number> {
   const pending = await prisma.trackedSetup.findMany({
     where: {
       archivedAt: null,
-      exchange: { in: ["binance", "bybit"] },
+      exchange: { in: [...MARKET_EXCHANGES] },
       resultAt: null,
       // Only the losing outcomes are excluded. A setup the live scan has
       // already marked "Target 2 reached" still owes the archive its result

@@ -4,17 +4,26 @@ import type { MarketDataSource } from "@/core/application/ports/market-data-port
 import type { MarketExchange } from "@/core/domain/market/exchange";
 import { binanceMarketData, fetchSpotUsdtSymbols } from "@/infrastructure/market-data/binance-client";
 import { bybitMarketData, fetchBybitSpotUsdtSymbols } from "@/infrastructure/market-data/bybit-client";
+import { bitunixMarketData, fetchBitunixUsdtSymbols } from "@/infrastructure/market-data/bitunix-client";
+import { bitunixBrowserMarketData } from "@/infrastructure/market-data/bitunix-browser-client";
+
+const useBitunix = process.env.NEXT_PUBLIC_SIGNAL_EXCHANGE === "bitunix";
 
 /**
- * Named spot sources for charts, scanners and published setup lifecycle.
+ * Named market sources for charts, scanners and published setup lifecycle.
  *
- * New reads prefer Binance and can choose a complete Bybit snapshot. Once a
- * chart or setup has selected a source, later reads must use that named
- * adapter. The compatibility gateway below is never used for lifecycle reads.
+ * The default selection prefers Binance with Bybit as fallback. The Bitunix
+ * pilot selects only Bitunix for new setups. Existing setups keep their
+ * original adapter in both modes.
  */
 export const marketDataSources: readonly MarketDataSource[] = [
-  { exchange: "binance", marketData: binanceMarketData },
-  { exchange: "bybit", marketData: bybitMarketData },
+  {
+    exchange: "bitunix",
+    marketData: typeof window === "undefined" ? bitunixMarketData : bitunixBrowserMarketData,
+    pinnedOnly: !useBitunix,
+  },
+  { exchange: "binance", marketData: binanceMarketData, pinnedOnly: useBitunix },
+  { exchange: "bybit", marketData: bybitMarketData, pinnedOnly: useBitunix },
 ];
 
 export const marketData = {
@@ -31,6 +40,7 @@ export function getMarketDataSource(exchange: MarketExchange) {
  * exchange info is unavailable, so symbol search never comes back empty.
  */
 export async function fetchUsdtSymbolCatalog(): Promise<string[]> {
+  if (useBitunix) return fetchBitunixUsdtSymbols();
   try {
     return await fetchSpotUsdtSymbols();
   } catch (error) {

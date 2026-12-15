@@ -20,7 +20,7 @@ function tape(seed = 26, count = 400): Candle[] {
 const candles = tape();
 const ticker = (lastPrice: number): MarketTicker => ({ symbol: "BTCUSDT", lastPrice, priceChange: 1,
   priceChangePercent: 1, quoteVolume: 100, volume: 1, highPrice: lastPrice, lowPrice: lastPrice });
-function source(exchange: "binance" | "bybit", price: number, fail?: "batch" | "candles" | "hourly", history = candles) {
+function source(exchange: "binance" | "bybit" | "bitunix", price: number, fail?: "batch" | "candles" | "hourly", history = candles) {
   const reads: string[] = [];
   const marketData: MarketDataPort = {
     fetchKlines: async (query) => {
@@ -115,6 +115,25 @@ test("legacy unknown source preserves levels and stored status without inventing
   assert.equal(hit.stopLoss, 99_999);
   assert.equal(result.market[0].exchange, "binance", "chart price provenance is separate from unknown plan provenance");
   assert.equal(persisted.writes.length, 0);
+});
+
+test("finishing a legacy Binance setup does not publish another Binance plan during a Bitunix rollout", async () => {
+  const binance = source("binance", 100);
+  const first = await runSdScan(gateway([binance]), ["BTCUSDT"]);
+  const original = [...first.demand, ...first.supply][0];
+  assert.ok(original);
+  const last = candles.at(-1)!;
+  const price = original.direction === "long" ? original.stopLoss / 2 : original.stopLoss * 2;
+  const closing = { ...last, time: last.time + 900, open: price, close: price, low: price, high: price };
+  const legacy = { ...source("binance", price, undefined, [...candles, closing]), pinnedOnly: true };
+  const bitunix = source("bitunix", 200);
+  const persisted = store([{ ...original, status: "Filled" }]);
+  const result = await runSdScan(gateway([bitunix, legacy]), ["BTCUSDT"], persisted);
+  assert.equal(result.demand.length + result.supply.length, 0);
+  assert.deepEqual(bitunix.reads, []);
+  assert.equal(persisted.writes.length, 1);
+  assert.equal(persisted.writes[0].exchange, "binance");
+  assert.notEqual(persisted.writes[0].status, "Filled");
 });
 
 for (const [name, scan] of [["signals", runSdScan], ["opportunities", runScanner]] as const) {

@@ -68,13 +68,20 @@ function sameList(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
-export function parseSignalsSnapshot(value: unknown, marketData: MarketDataPort): SignalsSnapshot | undefined {
+export function parseSignalsSnapshot(
+  value: unknown,
+  marketData: MarketDataPort,
+  options: { allowPreviousSources?: boolean } = {},
+): SignalsSnapshot | undefined {
   const parsed = snapshotSchema.safeParse(value);
   if (!parsed.success) return;
   const snapshot = parsed.data;
-  if (!sameList(snapshot.symbols, DEFAULT_WATCHLIST)
-    || !sameList(snapshot.sources, publicationSources(marketData))) return;
   const availableExchanges = new Set(sourcesForMarketData(marketData).map((source) => source.exchange));
+  if (!sameList(snapshot.symbols, DEFAULT_WATCHLIST) || (
+    !sameList(snapshot.sources, publicationSources(marketData))
+    && (!options.allowPreviousSources || snapshot.sources.length === 0
+      || snapshot.sources.some((source) => !availableExchanges.has(source)))
+  )) return;
   const market = new Map(snapshot.result.market.map((row) => [row.symbol, row]));
   const hits = [...snapshot.result.demand, ...snapshot.result.supply];
   if (market.size !== DEFAULT_WATCHLIST.length || snapshot.result.market.length !== market.size
@@ -219,13 +226,13 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
     const signal = AbortSignal.timeout(METADATA_READ_BUDGET_MS);
     const memory = latest && sameIdentity(latest.identity, input) ? latest : undefined;
     const usable = (value: unknown): SignalsSnapshot | undefined => {
-      const parsed = parseSignalsSnapshot(value, input.marketData);
+      const parsed = parseSignalsSnapshot(value, input.marketData, { allowPreviousSources: true });
       const age = parsed ? now() - Date.parse(parsed.result.scannedAt) : Infinity;
       return parsed && age >= 0 && age <= MAX_AGE_MS ? parsed : undefined;
     };
     const local = usable(memory?.snapshot);
     const [stored, active] = await Promise.all([
-      local && now() - Date.parse(local.result.scannedAt) < FRESH_MS
+      local && sameList(local.sources, publicationSources(input.marketData)) && now() - Date.parse(local.result.scannedAt) < FRESH_MS
         ? Promise.resolve(undefined)
         : input.snapshots.load(signal).catch(() => undefined),
       input.activeSetups.loadActive(input.symbols, signal),
@@ -234,17 +241,19 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
     const snapshot = [stored, memory?.snapshot, current?.snapshot]
       .map(usable)
       .filter((candidate): candidate is SignalsSnapshot => candidate !== undefined)
-      .sort((a, b) => Date.parse(b.result.scannedAt) - Date.parse(a.result.scannedAt))[0];
+      .sort((a, b) =>
+        Number(sameList(b.sources, publicationSources(input.marketData))) -
+        Number(sameList(a.sources, publicationSources(input.marketData))) ||
+        Date.parse(b.result.scannedAt) - Date.parse(a.result.scannedAt),
+      )[0];
     if (!snapshot) {
       // A clock rollback must not keep a future-dated memory board ahead of every new scan.
       if (current && latest === current) latest = undefined;
       return;
     }
-    if (!current || !usable(current.snapshot) || current.snapshot.result.scannedAt < snapshot.result.scannedAt) {
-      latest = { identity: input, snapshot };
-    }
+    latest = { identity: input, snapshot };
     const age = now() - Date.parse(snapshot.result.scannedAt);
-    const stale = age >= FRESH_MS;
+    const stale = age >= FRESH_MS || !sameList(snapshot.sources, publicationSources(input.marketData));
     const filtered = currentBoard(snapshot.result, active);
     const missing = filtered.demandTotal + filtered.supplyTotal !== snapshot.result.demandTotal + snapshot.result.supplyTotal;
     return { result: filtered, stale: stale || missing, refreshing: false };

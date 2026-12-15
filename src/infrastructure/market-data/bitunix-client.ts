@@ -10,7 +10,7 @@ const intervalMs: Record<Timeframe, number> = { "15m": 900_000, "1H": 3_600_000,
 type Fields = Record<string, unknown>;
 const thousandTokenPairs = new Set(["SHIBUSDT", "PEPEUSDT", "LUNCUSDT", "BONKUSDT", "FLOKIUSDT"]);
 
-function contractSymbol(symbol: string): string {
+export function contractSymbol(symbol: string): string {
   return thousandTokenPairs.has(symbol) ? `1000${symbol}` : symbol;
 }
 
@@ -19,7 +19,7 @@ function canonicalSymbol(symbol: string): string {
   return symbol.startsWith("1000") && thousandTokenPairs.has(base) ? base : symbol;
 }
 
-function priceScale(symbol: string): number {
+export function priceScale(symbol: string): number {
   return thousandTokenPairs.has(symbol) ? 1_000 : 1;
 }
 const recentWindows = new Map<string, { bucket: number; candles: Candle[] }>();

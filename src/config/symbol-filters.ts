@@ -67,6 +67,12 @@ const WRAPPED_BASES = new Set([
   "PAXG",
 ]);
 
+const REMOVED_SIGNAL_PAIRS = new Set([
+  "UUSDT", "PUMPUSDT", "NEXOUSDT", "GNOUSDT", "DCRUSDT", "XECUSDT",
+  "SPCXBUSDT", "MUBUSDT", "DGBUSDT", "SNDKBUSDT", "CRCLBUSDT",
+  "TFUELUSDT", "XNOUSDT", "REQUSDT",
+]);
+
 /** The base asset of a USDT pair — `HOLOUSDT` is `HOLO`. */
 export function baseAsset(symbol: string): string {
   const upper = symbol.toUpperCase();
@@ -83,6 +89,7 @@ export function baseAsset(symbol: string): string {
  */
 export function isTradableSignalSymbol(symbol: string): boolean {
   const upper = symbol.toUpperCase();
+  if (REMOVED_SIGNAL_PAIRS.has(upper)) return false;
   if (!/^[A-Z0-9]+USDT$/.test(upper)) return false;
   const base = baseAsset(upper);
   if (base.length === 0) return false;

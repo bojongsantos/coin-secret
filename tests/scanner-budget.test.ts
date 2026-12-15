@@ -59,8 +59,8 @@ test("HYPE participates in the shared scan and follows each account's signal all
   }
 });
 
-test("all 194 default symbols retain their rankings and access filtering within the cold market budget", async (t) => {
-  assert.equal(DEFAULT_WATCHLIST.length, 194);
+test("all 180 default symbols retain their rankings and access filtering within the cold market budget", async (t) => {
+  assert.equal(DEFAULT_WATCHLIST.length, 180);
   const tape = candles();
   const baselinePort: MarketDataPort = {
     fetchKlines: async () => tape,
@@ -113,7 +113,7 @@ test("all 194 default symbols retain their rankings and access filtering within 
   assert.equal(klineCalls, 388);
   assert.equal(signals.size, 1, "tickers and every candle read share the scan deadline");
   assert.ok([...signals][0] instanceof AbortSignal);
-  assert.equal(result.market.length, 194);
+  assert.equal(result.market.length, 180);
   assert.deepEqual(result.errors, []);
   assert.deepEqual(rankTopSetups(result, 5), rankTopSetups(expected, 5));
   assert.deepEqual(visibleSignalsFor(result, true), visibleSignalsFor(expected, true));

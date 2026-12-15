@@ -77,15 +77,17 @@ export function parseSignalsSnapshot(
   if (!parsed.success) return;
   const snapshot = parsed.data;
   const availableExchanges = new Set(sourcesForMarketData(marketData).map((source) => source.exchange));
-  if (!sameList(snapshot.symbols, DEFAULT_WATCHLIST) || (
+  const matchesWatchlist = sameList(snapshot.symbols, DEFAULT_WATCHLIST);
+  if ((!matchesWatchlist && (!options.allowPreviousSources ||
+    !DEFAULT_WATCHLIST.every((symbol) => snapshot.symbols.includes(symbol)))) || (
     !sameList(snapshot.sources, publicationSources(marketData))
     && (!options.allowPreviousSources || snapshot.sources.length === 0
       || snapshot.sources.some((source) => !availableExchanges.has(source)))
   )) return;
   const market = new Map(snapshot.result.market.map((row) => [row.symbol, row]));
   const hits = [...snapshot.result.demand, ...snapshot.result.supply];
-  if (market.size !== DEFAULT_WATCHLIST.length || snapshot.result.market.length !== market.size
-    || DEFAULT_WATCHLIST.some((symbol) => !market.has(symbol))
+  if (market.size !== snapshot.symbols.length || snapshot.result.market.length !== market.size
+    || snapshot.symbols.some((symbol) => !market.has(symbol))
     || snapshot.result.market.some((row) => !availableExchanges.has(row.exchange))
     || new Set(hits.map((hit) => hit.symbol)).size !== hits.length
     || hits.some((hit) => market.get(hit.symbol)?.exchange !== hit.exchange)
@@ -233,7 +235,7 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
     };
     const local = usable(memory?.snapshot);
     const [stored, active] = await Promise.all([
-      local && sameList(local.sources, publicationSources(input.marketData)) && now() - Date.parse(local.result.scannedAt) < FRESH_MS
+      local && sameList(local.symbols, input.symbols) && sameList(local.sources, publicationSources(input.marketData)) && now() - Date.parse(local.result.scannedAt) < FRESH_MS
         ? Promise.resolve(undefined)
         : input.snapshots.load(signal).catch(() => undefined),
       input.activeSetups.loadActive(input.symbols, signal),
@@ -254,8 +256,12 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
     }
     latest = { identity: input, snapshot };
     const age = now() - Date.parse(snapshot.result.scannedAt);
-    const stale = age >= FRESH_MS || !sameList(snapshot.sources, publicationSources(input.marketData));
+    const stale = age >= FRESH_MS || !sameList(snapshot.sources, publicationSources(input.marketData)) || !sameList(snapshot.symbols, input.symbols);
     const filtered = currentBoard(snapshot.result, active);
+    if (!sameList(snapshot.symbols, input.symbols)) {
+      const tracked = new Set(input.symbols);
+      filtered.market = filtered.market.filter(({ symbol }) => tracked.has(symbol));
+    }
     const missing = filtered.demandTotal + filtered.supplyTotal !== snapshot.result.demandTotal + snapshot.result.supplyTotal;
     return { result: filtered, stale: stale || missing, refreshing: false };
   }

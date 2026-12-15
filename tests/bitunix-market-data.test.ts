@@ -77,6 +77,30 @@ test("recent Bitunix history reuses closed candles and fetches only newly closed
   assert.equal(next.at(-1)?.time, end / 1_000);
 });
 
+test("mapped Bitunix contracts expose canonical symbols and consistent per-token values", async (t) => {
+  const seen: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    const url = new URL(input);
+    seen.push(url.searchParams.get("symbol") ?? url.searchParams.get("symbols") ?? "");
+    return Response.json({ code: 0, data: [{
+      symbol: "1000PEPEUSDT", quote: "USDT", symbolStatus: "OPEN", time: end,
+      open: "2", lastPrice: "3", close: "3", high: "4", low: "1", quoteVol: "100", baseVol: "6",
+    }] });
+  });
+  const symbol = "PEPEUSDT";
+  assert.deepEqual(await fetchBitunixUsdtSymbols(), [symbol]);
+  const ticker = await bitunixMarketData.fetchTicker24h(symbol);
+  const [batched] = await bitunixMarketData.fetchTickers24h([symbol]);
+  assert.deepEqual(ticker, batched);
+  assert.equal(ticker.symbol, symbol);
+  assert.equal(ticker.lastPrice, 0.003);
+  assert.equal(ticker.quoteVolume, 100);
+  const [bar] = await fetchBitunixKlines({ symbol, timeframe: "15m", limit: 1, endTime: end });
+  assert.equal(bar.close, ticker.lastPrice);
+  assert.equal(bar.volume, 6_000);
+  assert.deepEqual(seen, ["", "1000PEPEUSDT", "", "1000PEPEUSDT"]);
+});
+
 test("a retired feed is still available for a pinned setup without taking over new signals", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({
     code: 0,

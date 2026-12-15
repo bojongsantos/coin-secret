@@ -14,6 +14,7 @@ export interface KlineQuery {
 }
 
 export interface MarketDataPort {
+  prepareSignals?(symbols: string[]): Promise<ReadonlySet<string>>;
   /** Named alternatives, used to choose one complete snapshot rather than mix requests. */
   sources?: readonly MarketDataSource[];
   fetchKlines(query: KlineQuery): Promise<Candle[]>;

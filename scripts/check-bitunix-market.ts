@@ -5,6 +5,7 @@ import { bitunixMarketData, fetchBitunixUsdtSymbols } from "@/infrastructure/mar
 import { mapConcurrent } from "@/shared/lib/async";
 
 async function main() {
+  const started = performance.now();
   const signal = AbortSignal.timeout(5 * 60_000);
   const catalog = new Set(await fetchBitunixUsdtSymbols(signal));
   if (catalog.size === 0) throw new Error("Bitunix returned no open USDT futures pairs");
@@ -29,7 +30,7 @@ async function main() {
   const possibleAliases = Object.fromEntries(missing.map((symbol) => [
     symbol, [...catalog].filter((candidate) => /^(?:1K|1000|10000|1000000|1M)$/.test(candidate.slice(0, -symbol.length)) && candidate.endsWith(symbol)),
   ]));
-  console.log(JSON.stringify({ requested: DEFAULT_WATCHLIST.length, covered: covered.length, missing, possibleAliases, rows }, null, 2));
+  console.log(JSON.stringify({ durationMs: Math.round(performance.now() - started), requested: DEFAULT_WATCHLIST.length, covered: covered.length, missing, possibleAliases, rows }, null, 2));
   if (missing.length || rows.some((row) => !row.hasTicker || row.timeframes.some(({ status }) => status === "data_unavailable" || status === "insufficient_history"))) {
     process.exitCode = 1;
   }

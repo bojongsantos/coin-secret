@@ -132,7 +132,8 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
     reservedAt: number; error?: unknown; busy?: boolean; published?: boolean } | undefined;
 
   const coordinatedScan = async (input: PublishedBoardInput, force = true) => {
-    const work = (activeSetups: ActiveSetupPort) => scan(input.marketData, input.symbols, force, { activeSetups });
+    const unsupported = await input.marketData.prepareSignals?.(input.symbols);
+    const work = (activeSetups: ActiveSetupPort) => scan(input.marketData, input.symbols, force, { activeSetups, unsupported });
     const coordinated = input.snapshots.coordinateRefresh
       ? input.snapshots.coordinateRefresh(work)
       : { acquired: true as const, value: await work(input.activeSetups) };

@@ -6,6 +6,7 @@ import { binanceMarketData, fetchSpotUsdtSymbols } from "@/infrastructure/market
 import { bybitMarketData, fetchBybitSpotUsdtSymbols } from "@/infrastructure/market-data/bybit-client";
 import { bitunixMarketData, fetchBitunixUsdtSymbols } from "@/infrastructure/market-data/bitunix-client";
 import { bitunixBrowserMarketData } from "@/infrastructure/market-data/bitunix-browser-client";
+import { prepareBitunixSignals } from "@/infrastructure/market-data/bitunix-signal-preparation";
 
 const useBitunix = process.env.NEXT_PUBLIC_SIGNAL_EXCHANGE === "bitunix";
 
@@ -29,6 +30,7 @@ export const marketDataSources: readonly MarketDataSource[] = [
 export const marketData = {
   ...createFailoverMarketData([binanceMarketData, bybitMarketData]),
   sources: marketDataSources,
+  prepareSignals: useBitunix ? prepareBitunixSignals : undefined,
 };
 
 export function getMarketDataSource(exchange: MarketExchange) {

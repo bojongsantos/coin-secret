@@ -8,13 +8,13 @@ import { bitunixMarketData, fetchBitunixUsdtSymbols } from "@/infrastructure/mar
 import { bitunixBrowserMarketData } from "@/infrastructure/market-data/bitunix-browser-client";
 import { prepareBitunixSignals } from "@/infrastructure/market-data/bitunix-signal-preparation";
 
-const useBitunix = process.env.NEXT_PUBLIC_SIGNAL_EXCHANGE === "bitunix";
+const useBitunix = (process.env.NEXT_PUBLIC_SIGNAL_EXCHANGE ?? "bitunix") === "bitunix";
 
 /**
  * Named market sources for charts, scanners and published setup lifecycle.
  *
- * The default selection prefers Binance with Bybit as fallback. The Bitunix
- * pilot selects only Bitunix for new setups. Existing setups keep their
+ * The default selection uses Bitunix for new setups. The Binance fallback
+ * mode selects Binance with Bybit as fallback. Existing setups keep their
  * original adapter in both modes.
  */
 export const marketDataSources: readonly MarketDataSource[] = [

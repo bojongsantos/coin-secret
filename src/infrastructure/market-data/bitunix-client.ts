@@ -86,7 +86,13 @@ async function readKlines(query: KlineQuery, limit: number): Promise<Candle[]> {
       type: "LAST_PRICE",
     });
     if (endTime !== undefined) params.set("endTime", String(endTime));
-    const rows = await request(`kline?${params}`, query.signal);
+    const path = `kline?${params}`;
+    let rows = await request(path, query.signal);
+    // The venue can return a successful response with an empty page during
+    // a live scan. Explicit historical windows can legitimately be empty.
+    if (rows.length === 0 && query.startTime === undefined && query.endTime === undefined) {
+      rows = await request(path, query.signal);
+    }
     if (rows.length === 0) break;
     let earliest = Infinity;
     for (const row of rows) {

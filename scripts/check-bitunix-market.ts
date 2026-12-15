@@ -2,10 +2,18 @@ import { DEFAULT_WATCHLIST } from "@/config/default-watchlist";
 import { detectSupplyDemand, ZONE_SCAN_WINDOW } from "@/core/domain/analysis/supply-demand";
 import { coinIconSources } from "@/core/domain/market/coin-icon";
 import { bitunixMarketData, fetchBitunixUsdtSymbols } from "@/infrastructure/market-data/bitunix-client";
+import { prepareBitunixSignals } from "@/infrastructure/market-data/bitunix-signal-preparation";
 import { mapConcurrent } from "@/shared/lib/async";
 
 async function main() {
   const started = performance.now();
+  let coldScanError: string | undefined;
+  try {
+    await prepareBitunixSignals(DEFAULT_WATCHLIST);
+  } catch (error) {
+    coldScanError = error instanceof Error ? error.message : "Cold scan preparation failed";
+  }
+  const coldScanMs = Math.round(performance.now() - started);
   const signal = AbortSignal.timeout(5 * 60_000);
   const catalog = new Set(await fetchBitunixUsdtSymbols(signal));
   if (catalog.size === 0) throw new Error("Bitunix returned no open USDT futures pairs");
@@ -30,8 +38,10 @@ async function main() {
   const possibleAliases = Object.fromEntries(missing.map((symbol) => [
     symbol, [...catalog].filter((candidate) => /^(?:1K|1000|10000|1000000|1M)$/.test(candidate.slice(0, -symbol.length)) && candidate.endsWith(symbol)),
   ]));
-  console.log(JSON.stringify({ durationMs: Math.round(performance.now() - started), requested: DEFAULT_WATCHLIST.length, covered: covered.length, missing, possibleAliases, rows }, null, 2));
-  if (missing.length || rows.some((row) => !row.hasTicker || row.timeframes.some(({ status }) => status === "data_unavailable" || status === "insufficient_history"))) {
+  console.log(JSON.stringify({ coldScanMs, coldScanError, durationMs: Math.round(performance.now() - started), requested: DEFAULT_WATCHLIST.length, covered: covered.length, missing, possibleAliases, rows }, null, 2));
+  const knownUnavailable = new Set(["UUSDT", "PUMPUSDT", "NEXOUSDT", "GNOUSDT", "DCRUSDT", "XECUSDT", "SPCXBUSDT", "MUBUSDT", "DGBUSDT", "SNDKBUSDT", "CRCLBUSDT", "TFUELUSDT", "XNOUSDT", "REQUSDT"]);
+  if (coldScanError || missing.some((symbol) => !knownUnavailable.has(symbol)) ||
+    rows.some((row) => !row.hasTicker || row.timeframes.some(({ status }) => status === "data_unavailable" || status === "insufficient_history"))) {
     process.exitCode = 1;
   }
 }

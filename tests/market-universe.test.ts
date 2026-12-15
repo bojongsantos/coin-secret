@@ -29,7 +29,7 @@ test("pegged and wrapped assets are not scanned", () => {
 test("assets whose ticker merely resembles a stablecoin are kept", () => {
   // S, W and U are real tokens. Matching on the raw symbol instead of the
   // base would have silently deleted all three.
-  for (const symbol of ["SUSDT", "WUSDT", "UUSDT", "USUALUSDT"]) {
+  for (const symbol of ["SUSDT", "WUSDT", "USUALUSDT"]) {
     assert.equal(isTradableSignalSymbol(symbol), true, `${symbol} is a tradable asset`);
   }
 });

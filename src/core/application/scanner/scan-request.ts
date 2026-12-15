@@ -1,4 +1,5 @@
 import { isValidBinanceSymbol, normalizeUsdtSymbol } from "@/core/domain/market/symbol";
+import { isRemovedSignalPair } from "@/config/symbol-filters";
 
 export const MAX_SCAN_SYMBOLS = 200;
 
@@ -18,5 +19,7 @@ export function parseScanSymbols(value: unknown): string[] | undefined {
     return symbol;
   });
 
-  return [...new Set(symbols)];
+  const supported = [...new Set(symbols)].filter((symbol) => !isRemovedSignalPair(symbol));
+  if (supported.length === 0) throw new Error("symbols contains no supported pairs");
+  return supported;
 }

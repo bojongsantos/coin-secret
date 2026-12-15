@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   dashboardSignals,
+  includeBitunixPreview,
   FREE_VISIBLE_SIGNALS,
   isDashboardSignal,
   MIN_DASHBOARD_CONFIDENCE,
@@ -17,6 +18,16 @@ test("only setups above the confidence floor reach the dashboard", () => {
 
   const kept = dashboardSignals([{ confidence: 77 }, { confidence: 20 }, { confidence: 64 }, { confidence: 50 }]);
   assert.deepEqual(kept, [{ confidence: 77 }, { confidence: 64 }]);
+});
+
+test("published Bitunix rows stay discoverable without raising confidence or expanding the free allowance", () => {
+  const legacy = [82, 74, 68, 56].map((confidence) => ({ confidence, exchange: "binance" as const }));
+  const bitunix = { confidence: 20, exchange: "bitunix" as const };
+  const scan = { demand: [...legacy, bitunix], supply: [] };
+  assert.deepEqual(visibleSignalsFor(scan, true).demand, scan.demand);
+  assert.deepEqual(visibleSignalsFor(scan, false).demand, [legacy[0], legacy[1], bitunix]);
+  assert.deepEqual(includeBitunixPreview(scan.demand, 2), [legacy[0], bitunix]);
+  assert.deepEqual(includeBitunixPreview([bitunix, ...legacy], 2), [bitunix, legacy[0]]);
 });
 
 test("filtering keeps the original order", () => {

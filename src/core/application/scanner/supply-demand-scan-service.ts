@@ -15,6 +15,7 @@ import {
   type SdResult,
 } from "@/core/domain/analysis/supply-demand";
 import type { Candle, MarketTicker, SetupDirection, Timeframe } from "@/core/domain/models";
+import { includeBitunixPreview } from "@/core/domain/analysis/signal-display";
 import { mapConcurrent } from "@/shared/lib/async";
 
 /** The timeframe a symbol's sparkline and 24h figures are drawn from. */
@@ -417,14 +418,13 @@ export function rankTopSetups(result: SdScanResult, limit = 5): TopSetup[] {
   });
 
   const symbols = new Set<string>();
-  return ranked
+  const unique = ranked
     .filter((hit) => {
       if (symbols.has(hit.symbol)) return false;
       symbols.add(hit.symbol);
       return true;
-    })
-    .slice(0, limit)
-    .map((hit, index) => ({ hit, rank: index + 1 }));
+    });
+  return includeBitunixPreview(unique, limit).map((hit, index) => ({ hit, rank: index + 1 }));
 }
 
 /** A zone's identity: the same four fields the stored signature is built from. */

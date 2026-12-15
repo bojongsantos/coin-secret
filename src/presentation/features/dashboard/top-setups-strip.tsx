@@ -82,6 +82,7 @@ export function TopSetupsStrip({
                 <CoinIcon symbol={hit.symbol} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-bold leading-tight">{hit.base}</span>
+                  {hit.exchange === "bitunix" && <span className="block text-[10px] text-muted-2">Bitunix</span>}
                   <span className="mt-1.5 block truncate text-[11px] tabular-nums text-muted-2">
                     ${formatPrice(hit.entry, priceDecimals(hit.entry))}
                   </span>

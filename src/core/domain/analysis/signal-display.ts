@@ -1,3 +1,5 @@
+import type { MarketExchange } from "@/core/domain/market/exchange";
+
 /**
  * Confidence a setup must clear before the dashboard lists it.
  *
@@ -17,6 +19,15 @@ export const FREE_VISIBLE_SIGNALS = 3;
 
 interface Scored {
   confidence: number;
+  exchange?: MarketExchange | null;
+}
+
+/** Keep the display limit and include one Bitunix plan when available. */
+export function includeBitunixPreview<T extends Scored>(hits: readonly T[], limit: number): T[] {
+  const visible = hits.slice(0, limit);
+  if (visible.length === 0 || visible.some((hit) => hit.exchange === "bitunix")) return visible;
+  const bitunix = hits.find((hit) => hit.exchange === "bitunix");
+  return bitunix ? [...visible.slice(0, -1), bitunix] : visible;
 }
 
 /** True when a setup is confident enough for the dashboard. */
@@ -53,11 +64,12 @@ export function visibleSignalsFor<T extends Scored>(
   scan: { demand: readonly T[]; supply: readonly T[] },
   fullAccess: boolean,
 ): SignalVisibility<T> {
-  const demand = dashboardSignals(scan.demand);
-  const supply = dashboardSignals(scan.supply);
+  const eligible = (hit: T) => hit.exchange === "bitunix" || isDashboardSignal(hit);
+  const demand = scan.demand.filter(eligible);
+  const supply = scan.supply.filter(eligible);
   return {
-    demand: fullAccess ? demand : demand.slice(0, FREE_VISIBLE_SIGNALS),
-    supply: fullAccess ? supply : supply.slice(0, FREE_VISIBLE_SIGNALS),
+    demand: fullAccess ? demand : includeBitunixPreview(demand, FREE_VISIBLE_SIGNALS),
+    supply: fullAccess ? supply : includeBitunixPreview(supply, FREE_VISIBLE_SIGNALS),
     demandTotal: demand.length,
     supplyTotal: supply.length,
   };

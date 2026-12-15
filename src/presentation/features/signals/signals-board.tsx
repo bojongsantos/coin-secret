@@ -90,6 +90,7 @@ function SetupRowContent({ hit, max, t, prominent = false }: { hit: SdScanHit; m
 
       <div className="flex flex-col items-center justify-center gap-1">
         <StatusPill status={hit.status} t={t} prominent={prominent} />
+        {hit.exchange === "bitunix" && <span className="text-[9px] text-muted-2">Bitunix</span>}
         {hit.exchange === null && <span className="text-[9px] text-warning">{t("chart.sourceUnverified")}</span>}
       </div>
     </>

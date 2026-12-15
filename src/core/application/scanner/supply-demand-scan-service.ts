@@ -132,6 +132,7 @@ export interface SdScanOptions {
    * is the behaviour that replaced live trading plans on every refresh.
    */
   activeSetups?: ActiveSetupPort;
+  unsupported?: ReadonlySet<string>;
 }
 
 /**
@@ -190,6 +191,7 @@ export async function runSdScan(
       try {
         deadline.throwIfAborted();
         const held = active.get(symbol);
+        const unsupported = options.unsupported?.has(symbol);
         // The sparkline and the 24h figures always come from the fast chart,
         // whatever timeframe the setup itself lives on.
         const snapshot = await loadMarketSnapshot(sources, {
@@ -197,7 +199,7 @@ export async function runSdScan(
           timeframe: SD_SCAN_TIMEFRAME,
           limit: ZONE_SCAN_WINDOW,
           signal: deadline,
-        }, held?.exchange ?? undefined, tickersBySource);
+        }, held?.exchange ?? (unsupported ? "binance" : undefined), tickersBySource);
         const { candles: fast, marketData: pinnedData, exchange, ticker } = snapshot;
         tickerMap.set(symbol, { ...ticker, exchange });
         sparklineMap.set(symbol, fast.slice(-96).map((candle) => candle.close));
@@ -287,6 +289,7 @@ export async function runSdScan(
         }
 
         // Nothing held: look across every timeframe and take the best read.
+        if (unsupported) return;
         let best: SdScanHit | null = null;
         for (const timeframe of SD_SETUP_TIMEFRAMES) {
           const candles =

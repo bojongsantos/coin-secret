@@ -8,6 +8,20 @@ const pageSize = 200;
 const intervals: Record<Timeframe, string> = { "15m": "15m", "1H": "1h", "4H": "4h", "1D": "1d" };
 const intervalMs: Record<Timeframe, number> = { "15m": 900_000, "1H": 3_600_000, "4H": 14_400_000, "1D": 86_400_000 };
 type Fields = Record<string, unknown>;
+const thousandTokenPairs = new Set(["SHIBUSDT", "PEPEUSDT", "LUNCUSDT", "BONKUSDT", "FLOKIUSDT"]);
+
+function contractSymbol(symbol: string): string {
+  return thousandTokenPairs.has(symbol) ? `1000${symbol}` : symbol;
+}
+
+function canonicalSymbol(symbol: string): string {
+  const base = symbol.slice(4);
+  return symbol.startsWith("1000") && thousandTokenPairs.has(base) ? base : symbol;
+}
+
+function priceScale(symbol: string): number {
+  return thousandTokenPairs.has(symbol) ? 1_000 : 1;
+}
 const recentWindows = new Map<string, { bucket: number; candles: Candle[] }>();
 const recentWindowCapacity = 512;
 
@@ -43,28 +57,30 @@ function number(row: Fields, key: string) {
   return exchangeNumber(row[key], key, label);
 }
 
-function toTicker(row: Fields): MarketTicker {
-  const previous = number(row, "open");
-  const lastPrice = exchangeNumber(row.lastPrice ?? row.last, "lastPrice", label);
+function toTicker(row: Fields, symbol: string): MarketTicker {
+  const scale = priceScale(symbol);
+  const previous = number(row, "open") / scale;
+  const lastPrice = exchangeNumber(row.lastPrice ?? row.last, "lastPrice", label) / scale;
   if (previous <= 0 || lastPrice <= 0) throw new Error("Invalid Bitunix ticker prices");
   return {
-    symbol: String(row.symbol),
+    symbol,
     lastPrice,
     priceChange: lastPrice - previous,
     priceChangePercent: (lastPrice / previous - 1) * 100,
-    highPrice: number(row, "high"),
-    lowPrice: number(row, "low"),
+    highPrice: number(row, "high") / scale,
+    lowPrice: number(row, "low") / scale,
     quoteVolume: number(row, "quoteVol"),
-    volume: number(row, "baseVol"),
+    volume: number(row, "baseVol") * scale,
   };
 }
 
 async function readKlines(query: KlineQuery, limit: number): Promise<Candle[]> {
+  const scale = priceScale(query.symbol);
   const candles = new Map<number, Candle>();
   let endTime = query.endTime === undefined ? undefined : Math.floor(query.endTime) + 1;
   while (candles.size < limit) {
     const params = new URLSearchParams({
-      symbol: query.symbol,
+      symbol: contractSymbol(query.symbol),
       interval: intervals[query.timeframe],
       limit: String(Math.min(pageSize, limit - candles.size)),
       type: "LAST_PRICE",
@@ -81,11 +97,11 @@ async function readKlines(query: KlineQuery, limit: number): Promise<Candle[]> {
       const time = Math.floor(timestamp / 1_000);
       candles.set(time, {
         time,
-        open: number(row, "open"),
-        high: number(row, "high"),
-        low: number(row, "low"),
-        close: number(row, "close"),
-        volume: number(row, "baseVol"),
+        open: number(row, "open") / scale,
+        high: number(row, "high") / scale,
+        low: number(row, "low") / scale,
+        close: number(row, "close") / scale,
+        volume: number(row, "baseVol") * scale,
       });
     }
     if (!Number.isFinite(earliest) || (query.startTime !== undefined && earliest <= query.startTime)) break;
@@ -134,29 +150,31 @@ export async function fetchBitunixKlines(query: KlineQuery): Promise<Candle[]> {
 
 export async function fetchBitunixUsdtSymbols(signal?: AbortSignal): Promise<string[]> {
   const rows = await request("trading_pairs", signal);
-  return rows.flatMap((row) =>
+  return [...new Set(rows.flatMap((row) =>
     row.quote === "USDT" && row.symbolStatus === "OPEN" &&
     typeof row.symbol === "string" && /^[A-Z0-9]{1,16}USDT$/.test(row.symbol)
-      ? [row.symbol] : [],
-  );
+      ? [canonicalSymbol(row.symbol)] : [],
+  ))];
 }
 
 export const bitunixMarketData: MarketDataPort = {
   fetchKlines: fetchBitunixKlines,
   async fetchTicker24h(symbol, signal) {
-    const rows = await request(`tickers?symbols=${encodeURIComponent(symbol)}`, signal);
-    const row = rows.find((item) => item.symbol === symbol);
+    const contract = contractSymbol(symbol);
+    const rows = await request(`tickers?symbols=${encodeURIComponent(contract)}`, signal);
+    const row = rows.find((item) => item.symbol === contract);
     if (!row) throw new Error(`No Bitunix ticker for ${symbol}`);
-    return toTicker(row);
+    return toTicker(row, symbol);
   },
   async fetchTickers24h(symbols, signal) {
     if (symbols.length === 0) return [];
-    const wanted = new Set(symbols);
+    const wanted = new Map(symbols.map((symbol) => [contractSymbol(symbol), symbol]));
     const rows = await request("tickers", signal);
     return rows.flatMap((row) => {
-      if (!wanted.has(String(row.symbol))) return [];
+      const symbol = wanted.get(String(row.symbol));
+      if (!symbol) return [];
       try {
-        return [toTicker(row)];
+        return [toTicker(row, symbol)];
       } catch {
         return [];
       }

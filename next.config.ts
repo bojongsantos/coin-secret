@@ -24,8 +24,6 @@ const noindexPaths = [
   "/dashboard", "/signals", "/scanner", "/analysis", "/patterns",
   "/account", "/admin", "/admin/:path*", "/login", "/register",
   "/forgot-password", "/reset-password", "/verify-email",
-  // Legal drafts are linked for review but must not enter search until approved.
-  "/terms", "/privacy", "/refund", "/support",
 ];
 
 const nextConfig: NextConfig = {

@@ -5,7 +5,7 @@ import { providerCopy } from "@/core/domain/billing/provider-copy";
 import { selectedPaymentProvider } from "@/infrastructure/billing/gateway-factory";
 import { PricingModule } from "@/presentation/features/pricing/pricing-module";
 import { AppShell } from "@/presentation/layout/app-shell";
-import { billingQuote } from "@/core/domain/billing/plans";
+import { billingQuote, isBillingPeriod } from "@/core/domain/billing/plans";
 
 export const metadata: Metadata = {
   title: "CoinSecret",
@@ -13,7 +13,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://coinsecret.io/pricing" },
 };
 
-export default async function PricingPage() {
+export default async function PricingPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
+  const { period } = await searchParams;
   const user = await getCurrentUser();
   const subscription = user
     ? await prisma.subscription.findUnique({
@@ -23,16 +24,16 @@ export default async function PricingPage() {
     : null;
 
   const paymentProvider = selectedPaymentProvider();
-  const midtransMonthlyIdr = Number(process.env.PREMIUM_PRICE_IDR);
   const quotes = {
-    monthly: billingQuote("monthly", paymentProvider, midtransMonthlyIdr),
-    sixMonth: billingQuote("sixMonth", paymentProvider, midtransMonthlyIdr),
-    annual: billingQuote("annual", paymentProvider, midtransMonthlyIdr),
+    monthly: billingQuote("monthly", paymentProvider),
+    sixMonth: billingQuote("sixMonth", paymentProvider),
+    annual: billingQuote("annual", paymentProvider),
   };
 
   return (
     <AppShell>
       <PricingModule
+        initialPeriod={isBillingPeriod(period) ? period : "annual"}
         authenticated={user !== null}
         plan={user?.plan ?? null}
         periodEnd={subscription?.currentPeriodEnd?.toISOString() ?? null}

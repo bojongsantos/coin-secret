@@ -41,7 +41,7 @@ Berkas dipecah dua seperti adapter pembayaran: `infrastructure/email/brevo.ts` m
 
 ## Billing
 
-Checkout menentukan harga pada server. Midtrans menagih IDR dari `PREMIUM_PRICE_IDR`; NOWPayments menagih katalog USD di `core/domain/billing/plans.ts`. Pilihan periode hanya menentukan paket yang dibeli, bukan nominal bebas dari browser.
+Checkout menentukan harga pada server. Semua penyedia memakai katalog Rupiah di `core/domain/billing/plans.ts`. Pilihan periode hanya menentukan paket yang dibeli, bukan nominal bebas dari browser.
 
 Invoice pending hanya dipakai ulang bila provider, periode, nominal, dan mata uangnya sama. Mengganti periode selalu membuat checkout yang sesuai dengan pilihan baru.
 
@@ -81,7 +81,7 @@ Pemetaan status yang perlu diperhatikan:
 
 Event melaporkan `price_amount`, bukan `actually_paid`. Pesanan disimpan dalam mata uang toko sedangkan `actually_paid` adalah kuantitas kripto, sehingga membandingkannya dengan total pesanan akan menolak setiap pembayaran yang sah. Kekurangan bayar dibawa oleh status, bukan oleh nominal.
 
-NOWPayments menerima katalog USD sebagai `price_currency`. Callback dibandingkan dengan nominal dan mata uang yang tersimpan pada order; kuantitas kripto pada `actually_paid` tidak dipakai sebagai nominal toko.
+NOWPayments menerima katalog IDR sebagai `price_currency`. Callback dibandingkan dengan nominal dan mata uang yang tersimpan pada order; kuantitas kripto pada `actually_paid` tidak dipakai sebagai nominal toko.
 
 ### Menambah penyedia pembayaran
 
@@ -260,7 +260,6 @@ Laporan menyebutkan nama variabel, tidak pernah nilainya, sehingga aman dicatat 
 
 Kemampuan yang dipantau: database, autentikasi, email transaksional, sweep terjadwal, dan pembayaran. Laporan pembayaran mengikuti `PAYMENT_PROVIDER`, sehingga panel menuntut kunci penyedia yang benar-benar dipakai. Penyedia yang tidak dikenali dilaporkan terhalang pada `PAYMENT_PROVIDER` itu sendiri, sebab tanpa daftar kunci untuk diperiksa sebuah salah ketik akan tampak siap sepenuhnya sementara setiap checkout membalas 503.
 
-Untuk Midtrans, kesiapan pembayaran juga menuntut `PREMIUM_PRICE_IDR`, karena katalog dolar tidak boleh dikirim sebagai nominal rupiah.
 
 ## Operasional
 

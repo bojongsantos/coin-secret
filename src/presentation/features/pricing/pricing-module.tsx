@@ -1,24 +1,25 @@
 "use client";
 
+import { PeriodOptions, billingNote } from "@/presentation/features/pricing/period-options";
+import { PublicLinks } from "@/presentation/features/legal/public-links";
+
 import { useState } from "react";
 import Link from "next/link";
 import { Check, Loader2, ShieldCheck } from "lucide-react";
 import { PLAN_CAPABILITIES } from "@/core/domain/access/plan-catalog";
 import {
-  billingPlan,
   type BillingQuote,
-  BILLING_PERIODS,
   formatMoney,
-  savingsPercent,
   type BillingPeriod,
 } from "@/core/domain/billing/plans";
 import type { SubscriptionPlan } from "@/core/domain/identity";
 import type { ProviderCopy } from "@/core/domain/billing/provider-copy";
 import { useT, type Translate } from "@/presentation/hooks/use-translate";
 import { Reveal } from "@/presentation/ui/reveal";
-import { domainMessageKey, type MessageKey } from "@/shared/i18n/messages";
+import { domainMessageKey } from "@/shared/i18n/messages";
 
 interface PricingModuleProps {
+  initialPeriod: BillingPeriod;
   authenticated: boolean;
   plan: SubscriptionPlan | null;
   periodEnd: string | null;
@@ -60,12 +61,12 @@ function PlanCard({
       }`}
     >
       <p className="text-[13px] font-semibold text-muted">{name}</p>
-      <p className="mt-3 flex items-baseline gap-1">
-        <span className="text-[48px] font-bold leading-none tracking-tight">{price}</span>
-        <span className="text-[14px] font-medium text-muted-2">{t("pricing.perMonth")}</span>
+      <p className="mt-3 flex flex-wrap items-baseline">
+        <span className="text-[clamp(26px,4vw,42px)] font-bold leading-none tracking-tight">{price}</span>
+        {featured && <span className="text-[14px] font-medium text-muted-2">{t("pricing.perMonth")}</span>}
       </p>
-      <p className="mt-3 text-[12.5px] leading-relaxed text-muted">{blurb}</p>
       {note && <p className="mt-1.5 text-[11.5px] text-muted-2">{note}</p>}
+      <p className="mt-3 text-[12.5px] leading-relaxed text-muted">{blurb}</p>
 
       <p className="mt-10 text-[12.5px] font-semibold">{t("pricing.included")}</p>
       <ul className="mt-3 flex-1 space-y-2.5">
@@ -90,13 +91,12 @@ function PlanCard({
   );
 }
 
-export function PricingModule({ authenticated, plan, periodEnd, provider, quotes }: PricingModuleProps) {
+export function PricingModule({ initialPeriod, authenticated, plan, periodEnd, provider, quotes }: PricingModuleProps) {
   const { t, locale } = useT();
-  const [period, setPeriod] = useState<BillingPeriod>("annual");
+  const [period, setPeriod] = useState<BillingPeriod>(initialPeriod);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selected = billingPlan(period);
   const quote = quotes[period];
   const isPro = plan === "PREMIUM";
   const dateFormatter = new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
@@ -154,44 +154,13 @@ export function PricingModule({ authenticated, plan, periodEnd, provider, quotes
         </p>
       </Reveal>
 
-      <div
-        role="group"
-        aria-label={t("pricing.periodGroup")}
-        className="mx-auto mt-12 flex max-w-full flex-wrap items-center justify-center gap-1 rounded-full border border-border bg-surface p-1 sm:w-fit sm:flex-nowrap"
-      >
-        {BILLING_PERIODS.map((option) => {
-          const savings = savingsPercent(option);
-          const active = option === period;
-          return (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setPeriod(option)}
-              className={`flex items-center gap-2 rounded-full px-4 py-2 text-[12.5px] font-semibold transition-colors ${
-                active ? "bg-accent-blue text-white" : "text-muted hover:text-foreground"
-              }`}
-            >
-              {t(`pricing.period.${option}` as MessageKey)}
-              {savings > 0 && (
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${
-                    active ? "bg-white/20 text-white" : "bg-accent-blue/20 text-accent-blue"
-                  }`}
-                >
-                  {t("pricing.savings", { percent: savings })}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <PeriodOptions period={period} quotes={quotes} onSelect={setPeriod} disabled={loading} />
 
       <Reveal stagger className="mt-10 grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
         <PlanCard
           name={t("common.free")}
           blurb={t("pricing.freeBlurb")}
-          price={formatMoney(0, quote?.currency ?? "USD", locale)}
+          price={formatMoney(0)}
           rows={rows.map((row) => ({ id: row.id, name: row.name, value: row.free }))}
           column="free"
           action={
@@ -214,23 +183,14 @@ export function PricingModule({ authenticated, plan, periodEnd, provider, quotes
           featured
           name={t("common.pro")}
           blurb={t("pricing.proBlurb")}
-          price={quote ? formatMoney(quote.perMonth, quote.currency, locale) : "—"}
-          note={
-            !quote
-              ? t("pricing.unavailable")
-              : selected.months === 1
-                ? t("pricing.billedMonthly", { total: formatMoney(quote.total, quote.currency, locale) })
-                : t("pricing.billedOnce", {
-                  total: formatMoney(quote.total, quote.currency, locale),
-                  months: selected.months,
-                })
-          }
+          price={quote ? formatMoney(quote.perMonth) : "—"}
+          note={billingNote(t, period, quote)}
           rows={rows.map((row) => ({ id: row.id, name: row.name, value: row.pro }))}
           column="pro"
           action={
             !authenticated ? (
               <Link
-                href="/login?next=/pricing"
+                href={"/login?next=" + encodeURIComponent("/pricing?period=" + period)}
                 className="block rounded-xl bg-gradient-to-r from-accent-blue to-accent px-4 py-2.5 text-center text-[13px] font-bold text-white transition-opacity hover:opacity-90"
               >
                 {t("pricing.signInToSubscribe")}
@@ -261,7 +221,7 @@ export function PricingModule({ authenticated, plan, periodEnd, provider, quotes
       {error && <p className="mt-3 text-center text-[12px] text-negative">{error}</p>}
 
       <Reveal as="section" className="mt-12">
-        <h2 className="text-[15px] font-semibold">{t("pricing.comparison")}</h2>
+        <h2 id="comparison" className="scroll-mt-28 text-[15px] font-semibold">{t("pricing.comparison")}</h2>
         <div className="mt-4 overflow-x-auto rounded-2xl border border-border">
           <table className="w-full min-w-[520px] text-left">
             <thead className="bg-gradient-to-r from-[#38569f] to-accent-blue text-white">
@@ -315,6 +275,7 @@ export function PricingModule({ authenticated, plan, periodEnd, provider, quotes
           </p>
         </div>
       </Reveal>
+      <footer><PublicLinks /></footer>
     </div>
   );
 }

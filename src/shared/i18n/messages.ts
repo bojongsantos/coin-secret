@@ -266,12 +266,11 @@ export const MESSAGES = {
     id: "Seluruh coin dan seluruh trading plan.",
     en: "Every coin and every trading plan.",
   },
-  "pricing.perMonth": { id: "/ bulan", en: "/ month" },
-  "pricing.billedMonthly": { id: "Bayar {total} sekali untuk 30 hari", en: "Pay {total} once for 30 days" },
-  "pricing.billedOnce": {
-    id: "Ditagih {total} sekali untuk {months} bulan",
-    en: "Billed {total} once for {months} months",
-  },
+  "pricing.perMonth": { id: "/bulan", en: "/month" },
+  "pricing.billedMonthly": { id: "Ditagih tiap bulan", en: "Billed monthly" },
+  "pricing.billedSix": { id: "Ditagih {total} per 6 bulan", en: "Billed {total} every 6 months" },
+  "pricing.billedAnnual": { id: "Ditagih {total} per tahun", en: "Billed {total} per year" },
+  "pricing.best": { id: "Paling hemat", en: "Best value" },
   "pricing.noAutoRenew": { id: "tanpa perpanjangan otomatis", en: "no automatic renewal" },
   "pricing.signInToSubscribe": { id: "Masuk untuk berlangganan", en: "Sign in to subscribe" },
   "pricing.proActive": { id: "Pro aktif", en: "Pro is active" },
@@ -703,6 +702,10 @@ export const MESSAGES = {
   },
 
   // ---------------------------------------------------------------- language
+  "legal.backHome": { id: "Kembali ke beranda", en: "Back to home" },
+  "legal.effective": { id: "Berlaku: {date}", en: "Effective: {date}" },
+  "legal.operator": { id: "Operator: {operator} · Hukum: {jurisdiction}", en: "Operator: {operator} · Governing law: {jurisdiction}" },
+  "legal.otherDocuments": { id: "Dokumen lain", en: "Other documents" },
   "language.switchTo": { id: "Switch to English", en: "Ganti ke Bahasa Indonesia" },
   "language.current": { id: "ID", en: "EN" },
 } as const satisfies Record<string, Record<Locale, string>>;

@@ -5,11 +5,12 @@ export const dynamic = "force-dynamic";
 
 /**
  * Only approved public pages are submitted. Application pages carry noindex;
- * legal drafts can join after their publication is approved.
+ * approved policies and contact pages are public.
  */
 const PUBLIC_ROUTES: Array<{ path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" | "yearly" }> = [
   { path: "/", priority: 1, changeFrequency: "weekly" },
   { path: "/pricing", priority: 0.9, changeFrequency: "monthly" },
+  ...["terms", "privacy", "refund", "support"].map(slug => ({ path: "/" + slug, priority: 0.5, changeFrequency: "yearly" as const })),
   { path: "/news", priority: 0.8, changeFrequency: "daily" },
 ];
 

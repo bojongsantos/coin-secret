@@ -75,17 +75,10 @@ test("placeholders are filled, and an unknown key is shown rather than thrown", 
   );
 });
 
-test("monthly pricing describes one payment for the paid 30-day period", () => {
-  const plan = billingPlan("monthly");
-  assert.equal(plan.totalUsd, 12);
-  assert.equal(plan.days, 30);
-  for (const locale of LOCALES) {
-    const total = formatMoney(plan.totalUsd, "USD", locale);
-    const text = translate(locale, "pricing.billedMonthly", { total });
-    assert.ok(text.includes(total), "the one-time price must be shown");
-    assert.match(text, locale === "en" ? /\bonce\b.*30 days/ : /\bsekali\b.*30 hari/);
-    assert.doesNotMatch(text, /every month|each month|tiap bulan|setiap bulan/i);
-  }
+test("billing captions show the full price for longer periods", () => {
+  assert.equal(translate("id", "pricing.billedMonthly"), "Ditagih tiap bulan");
+  assert.equal(translate("id", "pricing.billedSix", { total: formatMoney(billingPlan("sixMonth").totalIdr) }), "Ditagih Rp499.000 per 6 bulan");
+  assert.equal(translate("id", "pricing.billedAnnual", { total: formatMoney(billingPlan("annual").totalIdr) }), "Ditagih Rp899.000 per tahun");
 });
 
 test("every gated feature and every setup status can be said in both languages", () => {

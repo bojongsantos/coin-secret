@@ -27,9 +27,9 @@ export async function POST(request: Request) {
     const period = requestedPeriod;
     const plan = billingPlan(period);
     const gateway = getBillingGateway();
-    const quote = billingQuote(period, gateway.id, Number(process.env.PREMIUM_PRICE_IDR));
+    const quote = billingQuote(period, gateway.id);
     if (!quote) {
-      throw new HttpError(503, "PREMIUM_PRICE_IDR belum dikonfigurasi dengan benar.", "PAYMENT_NOT_CONFIGURED");
+      throw new HttpError(503, "Penyedia pembayaran belum tersedia.", "PAYMENT_NOT_CONFIGURED");
     }
     const reserved = await reserveCheckout({
       userId: user.id, provider: gateway.id, planPeriod: period, amount: quote.total, currency: quote.currency, grantedDays: plan.days,

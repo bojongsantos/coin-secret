@@ -1,3 +1,4 @@
+import * as plans from "@/core/domain/billing/plans";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -43,6 +44,7 @@ test("user and payment tables explain genuine empty results", () => {
     const path = `src/presentation/features/admin/${key}-module.tsx`;
     const view = load(path, {
       "./admin-data": { ...shared, useAdminData: () => ({ data: { [key]: [], page: 1, hasMore: false }, loading: false, error: null, reload() {} }) },
+      "@/core/domain/billing/plans": plans,
       "@/core/domain/billing/payment-rules": paymentRules,
     })[`${name}Module`] as React.ComponentType;
     assert.match(renderToStaticMarkup(React.createElement(view)), new RegExp(text));

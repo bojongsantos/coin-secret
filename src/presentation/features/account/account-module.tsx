@@ -1,5 +1,7 @@
 "use client";
 
+import { formatMoney } from "@/core/domain/billing/plans";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Crown } from "lucide-react";
@@ -155,7 +157,7 @@ export function AccountModule({ user, googleLink }: { user: CurrentUserDto; goog
                 <div key={payment.id} className="flex flex-wrap items-center gap-3 py-3 text-[12px]">
                   <span className="font-mono text-muted">{payment.orderId}</span>
                   <span className="ml-auto font-semibold tabular-nums">
-                    {new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-US", {
+                    {payment.currency === "IDR" ? formatMoney(payment.amount) : new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-US", {
                       style: "currency",
                       currency: payment.currency,
                       maximumFractionDigits: 0,

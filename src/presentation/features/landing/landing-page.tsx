@@ -1,5 +1,8 @@
 "use client";
 
+import { PeriodOptions, billingNote } from "@/presentation/features/pricing/period-options";
+import { PublicLinks } from "@/presentation/features/legal/public-links";
+
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
@@ -11,12 +14,9 @@ import {
 import { PLAN_CAPABILITIES } from "@/core/domain/access/plan-catalog";
 import {
   type BillingQuote,
-  BILLING_PERIODS,
   formatMoney,
-  savingsPercent,
   type BillingPeriod,
 } from "@/core/domain/billing/plans";
-import type { Locale } from "@/core/domain/i18n/locale";
 import { BrandLockup } from "@/presentation/ui/brand-logo";
 import { useT, type Translate } from "@/presentation/hooks/use-translate";
 import { Reveal } from "@/presentation/ui/reveal";
@@ -204,11 +204,9 @@ function About({ t }: { t: Translate }) {
 
 function Pricing({
   t,
-  locale,
   quotes,
 }: {
   t: Translate;
-  locale: Locale;
   quotes: Record<BillingPeriod, BillingQuote | null>;
 }) {
   const [period, setPeriod] = useState<BillingPeriod>("annual");
@@ -242,38 +240,7 @@ function Pricing({
           </p>
         </Reveal>
 
-        <div
-          role="group"
-          aria-label={t("pricing.periodGroup")}
-          className="mx-auto mt-12 flex max-w-full flex-wrap items-center justify-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1 sm:w-fit sm:flex-nowrap"
-        >
-          {BILLING_PERIODS.map((option) => {
-            const savings = savingsPercent(option);
-            const active = option === period;
-            return (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setPeriod(option)}
-                className={`flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold transition-colors ${
-                  active ? "bg-accent-blue text-white" : "text-white/55 hover:text-white"
-                }`}
-              >
-                {t(`pricing.period.${option}` as MessageKey)}
-                {savings > 0 && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-bold ${
-                      active ? "bg-white/20 text-white" : "bg-white/10 text-white/60"
-                    }`}
-                  >
-                    {t("pricing.savings", { percent: savings })}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <PeriodOptions period={period} quotes={quotes} onSelect={setPeriod} />
 
         <Reveal stagger className="mt-10 grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
           {(
@@ -281,7 +248,7 @@ function Pricing({
               {
                 id: "free",
                 name: t("common.free"),
-                price: formatMoney(0, quote?.currency ?? "USD", locale),
+                price: formatMoney(0),
                 blurb: t("pricing.freeBlurb"),
                 action: t("pricing.startFree"),
                 href: "/register",
@@ -290,12 +257,12 @@ function Pricing({
               {
                 id: "pro",
                 name: t("common.pro"),
-                price: quote ? formatMoney(quote.perMonth, quote.currency, locale) : "—",
+                price: quote ? formatMoney(quote.perMonth) : "—",
                 blurb: t("pricing.proBlurb"),
                 action: quote
-                  ? t("landing.getPro", { price: formatMoney(quote.perMonth, quote.currency, locale) })
+                  ? t("landing.getPro", { price: formatMoney(quote.perMonth) })
                   : t("pricing.unavailable"),
-                href: "/pricing",
+                href: "/pricing?period=" + period,
                 featured: true,
               },
             ] as const
@@ -307,10 +274,11 @@ function Pricing({
               }`}
             >
               <p className="text-[14px] font-semibold text-white/60">{card.name}</p>
-              <p className="mt-2 flex items-baseline gap-1">
-                <span className="text-[52px] font-bold leading-none tracking-tight">{card.price}</span>
-                <span className="text-[13.5px] font-medium text-white/50">{t("pricing.perMonth")}</span>
+              <p className="mt-2 flex flex-wrap items-baseline">
+                <span className="text-[clamp(26px,4vw,42px)] font-bold leading-none tracking-tight">{card.price}</span>
+                {card.featured && <span className="text-[13.5px] font-medium text-white/50">{t("pricing.perMonth")}</span>}
               </p>
+              {card.featured && <p className="mt-2 text-xs text-white/70">{billingNote(t, period, quote)}</p>}
               <p className="mt-3 text-[13.5px] leading-relaxed text-white/55">{card.blurb}</p>
 
               <p className="mt-10 text-[13px] font-semibold">{t("pricing.included")}</p>
@@ -353,7 +321,7 @@ function Pricing({
 }
 
 export function LandingPage({ quotes }: { quotes: Record<BillingPeriod, BillingQuote | null> }) {
-  const { t, locale } = useT();
+  const { t } = useT();
 
   return (
     <div className={`${styles.landing} min-h-dvh bg-black text-white`}>
@@ -367,7 +335,7 @@ export function LandingPage({ quotes }: { quotes: Record<BillingPeriod, BillingQ
       <main>
         <Hero t={t} />
         <About t={t} />
-        <Pricing t={t} locale={locale} quotes={quotes} />
+        <Pricing t={t} quotes={quotes} />
       </main>
 
       <footer className="border-t border-white/[0.07] bg-gradient-to-br from-[#181818] to-black">
@@ -390,6 +358,7 @@ export function LandingPage({ quotes }: { quotes: Record<BillingPeriod, BillingQ
           </nav>
           <Socials />
         </div>
+        <PublicLinks />
         <p className="border-t border-white/[0.06] py-5 text-center text-[12.5px] text-white/35">
           {t("landing.copyright", { year: new Date().getFullYear() })}
         </p>

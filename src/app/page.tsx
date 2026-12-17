@@ -23,11 +23,10 @@ export default async function HomePage() {
   const user = await getCurrentUser().catch(() => null);
   if (user) redirect("/dashboard");
   const paymentProvider = selectedPaymentProvider();
-  const midtransMonthlyIdr = Number(process.env.PREMIUM_PRICE_IDR);
   const quotes = {
-    monthly: billingQuote("monthly", paymentProvider, midtransMonthlyIdr),
-    sixMonth: billingQuote("sixMonth", paymentProvider, midtransMonthlyIdr),
-    annual: billingQuote("annual", paymentProvider, midtransMonthlyIdr),
+    monthly: billingQuote("monthly", paymentProvider),
+    sixMonth: billingQuote("sixMonth", paymentProvider),
+    annual: billingQuote("annual", paymentProvider),
   };
   return <LandingPage quotes={quotes} />;
 }

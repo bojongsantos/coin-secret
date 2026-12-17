@@ -30,12 +30,12 @@ test("robots.txt produces a valid configuration without throwing", () => {
 
 test("the sitemap lists public routes and published article URLs with genuine modification dates", async () => {
   const entries = await loadSitemapWithArticle()();
-  assert.equal(entries.length, 4);
+  assert.equal(entries.length, 8);
   const urls = entries.map((entry) => entry.url);
   assert.ok(urls.includes("https://coinsecret.io/"), "landing page must be indexed");
   assert.ok(urls.includes("https://coinsecret.io/pricing"), "pricing must be indexed");
   for (const legal of ["terms", "privacy", "refund", "support"]) {
-    assert.ok(!urls.includes(`https://coinsecret.io/${legal}`), `${legal} waits for publishing approval`);
+    assert.ok(urls.includes(`https://coinsecret.io/${legal}`), `${legal} must be public`);
   }
   assert.ok(urls.includes("https://coinsecret.io/news"));
   assert.ok(urls.includes("https://coinsecret.io/news/published-news"));
@@ -59,6 +59,6 @@ test("the sitemap lists public routes and published article URLs with genuine mo
 test("a database outage keeps the static public routes in the sitemap", async () => {
   const entries = await loadSitemap(async () => { throw new Error("database unavailable"); })();
   const urls = [...entries.map((entry) => entry.url)];
-  assert.deepEqual(urls, ["https://coinsecret.io/", "https://coinsecret.io/pricing", "https://coinsecret.io/news"],
+  assert.deepEqual(urls, ["https://coinsecret.io/", "https://coinsecret.io/pricing", ...["terms", "privacy", "refund", "support", "news"].map(slug => "https://coinsecret.io/" + slug)],
     "article lookups must degrade to an empty list instead of failing the whole sitemap");
 });

@@ -1,4 +1,6 @@
 "use client";
+
+import { formatMoney } from "@/core/domain/billing/plans";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { adminJson, AdminFeedback, AdminPagination, isList, useAdminData } from "./admin-data";
@@ -55,7 +57,7 @@ export function PaymentsModule() {
     </form>}
     {!loading && data && <><div className="mt-4 overflow-x-auto rounded-xl border border-border"><table className="w-full min-w-[950px] text-left text-xs"><thead className="bg-surface-3 text-muted"><tr>{["Order", "User", "Amount", "Status", "Created", "Paid", "Verify"].map((title) => <th key={title} className="p-3">{title}</th>)}</tr></thead><tbody>
       {!data.payments.length && <tr><td colSpan={7} className="p-6 text-center text-muted">No payments match this filter.</td></tr>}
-      {data.payments.map((payment) => <tr key={payment.id} className="border-t border-border"><td className="p-3 font-mono">{payment.orderId}<p className="text-muted">{payment.provider}</p></td><td className="p-3"><p>{payment.user.name}</p><p className="text-muted">{payment.user.email}</p></td><td className="p-3">{new Intl.NumberFormat("en-US", { style: "currency", currency: payment.currency }).format(payment.amount)}</td><td className="p-3">{payment.status}<p className="text-muted">{payment.rawStatus}</p>{payment.needsReconciliation && <p className="text-negative">Needs reconciliation</p>}</td><td className="p-3">{new Date(payment.createdAt).toLocaleString()}</td><td className="p-3">{payment.paidAt ? new Date(payment.paidAt).toLocaleString() : "—"}</td><td className="p-3">{["nowpayments", "nowpayments-sandbox"].includes(payment.provider) ? <button disabled={busy} onClick={() => { setSelected(payment); setPaymentId(payment.providerTransactionId ?? ""); setMutationError(null); }} className="underline">Verify status</button> : "Provider account"}</td></tr>)}
+      {data.payments.map((payment) => <tr key={payment.id} className="border-t border-border"><td className="p-3 font-mono">{payment.orderId}<p className="text-muted">{payment.provider}</p></td><td className="p-3"><p>{payment.user.name}</p><p className="text-muted">{payment.user.email}</p></td><td className="p-3">{payment.currency === "IDR" ? formatMoney(payment.amount) : new Intl.NumberFormat("en-US", { style: "currency", currency: payment.currency }).format(payment.amount)}</td><td className="p-3">{payment.status}<p className="text-muted">{payment.rawStatus}</p>{payment.needsReconciliation && <p className="text-negative">Needs reconciliation</p>}</td><td className="p-3">{new Date(payment.createdAt).toLocaleString()}</td><td className="p-3">{payment.paidAt ? new Date(payment.paidAt).toLocaleString() : "—"}</td><td className="p-3">{["nowpayments", "nowpayments-sandbox"].includes(payment.provider) ? <button disabled={busy} onClick={() => { setSelected(payment); setPaymentId(payment.providerTransactionId ?? ""); setMutationError(null); }} className="underline">Verify status</button> : "Provider account"}</td></tr>)}
     </tbody></table></div><AdminPagination page={data.page} hasMore={data.hasMore} disabled={loading || busy} change={setPage} /></>}
   </div>;
 }

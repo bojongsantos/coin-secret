@@ -458,3 +458,19 @@ test("an expired scan deadline stops queued writes and replacements while draini
   await assert.rejects(alreadyExpired.store.persist(changes, controller.signal), (error) => error === reason);
   assert.deepEqual(alreadyExpired.events, []);
 });
+
+test("a published plan with a known feed stays locked past 1000 bars", async () => {
+  const old = Math.floor(Date.now() / 1000) - 1200 * 900;
+  const held = { ...setup("ETHUSDT", old), exchange: "bitunix" as const, publishedAt: old + 100 };
+  assert.equal((await fixture([held]).store.loadActive(["ETHUSDT"]))[0].zoneBaseTime, old);
+});
+
+test("verified GMX entry survives newer closed publications until its own exit", async () => {
+  const held = { ...setup("GMXUSDT", 1796426100), direction: "short" as const, exchange: "binance" as const, publishedAt: 1796428813 };
+  const newer = { ...setup("GMXUSDT", 1797439500, "Missed"), publishedAt: 1797444094 };
+  const f = fixture([held, newer]);
+  assert.equal((await f.store.loadActive(["GMXUSDT"]))[0].zoneBaseTime, held.zoneBaseTime);
+  f.rows.get(setupSignature(held))!.status = "Target 2 reached";
+  const closed = fixture([...f.rows.values()]);
+  assert.equal((await closed.store.loadActive(["GMXUSDT"])).length, 0);
+});

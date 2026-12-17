@@ -185,7 +185,7 @@ async function captureEntries(now: Date, report: SetupCaptureReport): Promise<nu
         symbol: setup.symbol,
         timeframe: setup.timeframe as Timeframe,
         limit: publishedScanLimit(setup.zoneBaseTime, setup.timeframe as Timeframe),
-      })
+      }, setup.zoneBaseTime)
       .catch(() => [] as Candle[]);
     if (history.length === 0) {
       if (!report.skippedSymbols.includes(setup.symbol)) report.skippedSymbols.push(setup.symbol);
@@ -312,7 +312,7 @@ async function resolveResults(now: Date): Promise<number> {
     const observed = { id: setup.id, archivedAt: null, status: setup.status, resultAt: null };
     // Enough history to hold the zone, the fill and the target in one window.
     const history = await fetchPublishedCandles(marketDataSources, setup.exchange,
-      { symbol: setup.symbol, timeframe: setup.timeframe as Timeframe, limit: PROOF_HISTORY_BARS })
+      { symbol: setup.symbol, timeframe: setup.timeframe as Timeframe, limit: PROOF_HISTORY_BARS }, setup.zoneBaseTime)
       .catch(() => [] as Candle[]);
     if (history.length === 0) {
       await prisma.trackedSetup.updateMany({ where: observed, data: { resultCheckedAt: now } });

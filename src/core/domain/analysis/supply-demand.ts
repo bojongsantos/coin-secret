@@ -444,14 +444,7 @@ export function publishedScanLimit(
   );
 }
 
-/**
- * Whether a setup's zone has scrolled past the deepest window one request can
- * return, and so can never be replayed again.
- *
- * Such a plan is held against its symbol forever otherwise: never judged, so
- * never terminal, so never released, and the symbol carries a trade nobody can
- * verify instead of one it could show today.
- */
+/** Whether the original zone needs more than one page of candles. */
 export function isBeyondScanReach(
   zoneBaseTime: number,
   timeframe: Timeframe,
@@ -501,7 +494,12 @@ export function readPublishedSetup(
 ): PublishedReading {
   const recordedOutcome = options.includeTerminal && published.status && isTerminalSetupStatus(published.status) ? published.status : null;
   const foundBaseIndex = publishedBaseIndex(candles, published.zoneBaseTime);
-  const baseIndex = foundBaseIndex < 0 && recordedOutcome ? 0 : foundBaseIndex;
+  // A chart may show a persisted plan outside its viewport. Only the scanner
+  // with complete history can advance that plan, never a truncated chart.
+  const offscreen = options.includeTerminal && foundBaseIndex < 0 && candles.length > 0
+    && published.zoneBaseTime > 0 && published.zoneBaseTime < candles[0].time && published.publishedAt;
+  const saved = recordedOutcome ?? (offscreen ? published.status : null);
+  const baseIndex = foundBaseIndex < 0 && saved ? 0 : foundBaseIndex;
   // Without the bar the zone formed on, the tape that made this plan is not
   // here to replay, and a guess at where to start is what put a finished setup
   // on the board. Callers fetch `publishedScanLimit` bars so this is rare;
@@ -511,7 +509,7 @@ export function readPublishedSetup(
   // A replay is only meaningful on contiguous candles from the plan's feed.
   // Unknown legacy provenance or a recovering gap keeps the last recorded
   // status instead of inventing an outcome from a different tape.
-  let status = recordedOutcome ?? (options.evaluateLifecycle === false
+  let status = saved ?? (options.evaluateLifecycle === false
     ? published.status
     : traceSetupLifecycle(
         candles,
@@ -529,7 +527,7 @@ export function readPublishedSetup(
   if (!status || ![...ACTIVE_SETUP_STATUSES, ...TERMINAL_SETUP_STATUSES].includes(status as Status)) {
     return { status: null, setup: null };
   }
-  if (options.evaluateLifecycle !== false && status === "Limit Order" && (published.direction === "long" ? price <= published.entry : price >= published.entry)) status = "Missed";
+  if (!saved && options.evaluateLifecycle !== false && status === "Limit Order" && (published.direction === "long" ? price <= published.entry : price >= published.entry)) status = "Missed";
   if (isTerminalSetupStatus(status) && !options.includeTerminal) return { status: status as Status, setup: null };
 
   const isLong = published.direction === "long";

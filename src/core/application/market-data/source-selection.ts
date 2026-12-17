@@ -1,3 +1,4 @@
+import { TIMEFRAME_SECONDS } from "@/core/domain/market/timeframe";
 import type { KlineQuery, MarketDataPort, MarketDataSource } from "@/core/application/ports/market-data-port";
 import type { MarketExchange } from "@/core/domain/market/exchange";
 import { isMarketExchange } from "@/core/domain/market/exchange";
@@ -43,14 +44,37 @@ export function createTickerBatches(
   }));
 }
 
+/** Page back on the same feed. Never infer a fill from a partial window. */
+export async function extendPublishedHistory(
+  source: MarketDataPort, query: KlineQuery, recent: Candle[], base: number,
+): Promise<Candle[]> {
+  if (!recent.length || base <= 0 || recent[0].time <= base || query.limit !== 1000) return recent;
+  const step = TIMEFRAME_SECONDS[query.timeframe];
+  let history = recent;
+  // Bound upstream work per sweep. An incomplete replay keeps the publication locked.
+  for (let page = 0; page < 7 && history[0].time > base; page++) {
+    query.signal?.throwIfAborted();
+    const end = history[0].time;
+    const limit = Math.min(1000, Math.ceil((end - base) / step));
+    const older = await source.fetchKlines({ ...query, limit, endTime: end * 1000 - 1 });
+    if (!older.length || older.at(-1)!.time !== end - step) return [];
+    history = older.concat(history);
+  }
+  if (history[0].time > base || history.some((bar, i) => i > 0 && bar.time - history[i - 1].time !== step)) return [];
+  return history;
+}
+
 /** Unknown provenance cannot establish a new lifecycle or result proof. */
 export async function fetchPublishedCandles(
   sources: readonly MarketDataSource[],
   exchange: unknown,
   query: KlineQuery,
+  base?: number,
 ): Promise<Candle[]> {
   if (!isMarketExchange(exchange)) throw new Error("Published setup exchange is unknown");
-  return pinnedMarketData(sources, exchange).fetchKlines(query);
+  const source = pinnedMarketData(sources, exchange);
+  const recent = await source.fetchKlines(query);
+  return base ? extendPublishedHistory(source, query, recent, base) : recent;
 }
 
 /** A failed half is discarded; the next exchange supplies both halves again. */

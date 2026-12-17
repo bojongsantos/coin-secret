@@ -66,7 +66,7 @@ export function createActiveSetupStore(
       // Capture checks also update old rows. Only publication order identifies
       // the current plan; a later check must never bring an older one back.
       orderBy: [{ firstSeenAt: "desc" }, { id: "desc" }],
-      distinct: ["symbol"],
+      distinct: ["symbol", "status"],
       select: {
         signature: true,
         archivedAt: true,
@@ -89,8 +89,18 @@ export function createActiveSetupStore(
     }), signal);
 
     const bySymbol = new Map<string, ActiveSetup>();
+    const latest = new Map<string, typeof rows[number]>();
     for (const row of rows) {
       if (bySymbol.has(row.symbol)) continue;
+      const head = latest.get(row.symbol);
+      if (!head) latest.set(row.symbol, row);
+      else {
+        // Only recover independently replayed publications lost to the old
+        // 1,000-bar cutoff. Never revive arbitrary superseded database rows.
+        if (head.archivedAt || !TERMINAL.includes(head.status)
+          || !isBeyondScanReach(row.zoneBaseTime, row.timeframe as Timeframe, head.firstSeenAt.getTime() / 1000)
+          || !VERIFIED_INTERRUPTED_PUBLICATIONS.has(row.signature)) continue;
+      }
       // Select the latest publication before excluding closed rows. Filtering
       // them in SQL would expose an older unfinished plan for the same coin.
       if (row.archivedAt || TERMINAL.includes(row.status)) continue;
@@ -98,10 +108,9 @@ export function createActiveSetupStore(
       // has no identity, so it is left to the archive and a fresh setup is
       // chosen instead of pinning the reader to a plan we cannot locate.
       if (row.zoneBaseTime === 0) continue;
-      // Nor can one whose zone has scrolled past the deepest window a klines
-      // request returns. Held anyway it would sit on the symbol forever:
-      // unjudgeable, so never terminal, so never released.
-      if (isBeyondScanReach(row.zoneBaseTime, row.timeframe as Timeframe)) continue;
+      // A known feed can be paged back to its original zone even after
+      // the first request no longer contains the publication.
+      if (!isMarketExchange(row.exchange) && isBeyondScanReach(row.zoneBaseTime, row.timeframe as Timeframe)) continue;
       if (transactional) observed.set(row.signature, { updatedAt: row.updatedAt, status: row.status });
       bySymbol.set(row.symbol, {
         publishedAt: row.firstSeenAt.getTime() / 1000,
@@ -253,6 +262,10 @@ export function createActiveSetupStore(
 const sharedSetupReads = createSharedSetupReads(createActiveSetupStore(prisma, false, marketReadPrisma));
 export const activeSetupStore = sharedSetupReads.store;
 export const clearSetupReadCache = sharedSetupReads.clear;
+
+// Manually verified against the ENTRY snapshot and continuous original feed.
+// This exception expires when the original record closes or is archived.
+const VERIFIED_INTERRUPTED_PUBLICATIONS = new Set(["GMXUSDT|15m|short|1796426100"]);
 
 const TERMINAL = ["Target 2 reached", "Invalidated (SL hit)", "Missed"];
 

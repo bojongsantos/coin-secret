@@ -3,7 +3,7 @@ import type {
   ActiveSetupPort,
 } from "@/core/application/ports/active-setup-port";
 import type { MarketDataPort } from "@/core/application/ports/market-data-port";
-import { createTickerBatches, loadMarketSnapshot, sourcesForMarketData } from "@/core/application/market-data/source-selection";
+import { extendPublishedHistory, createTickerBatches, loadMarketSnapshot, sourcesForMarketData } from "@/core/application/market-data/source-selection";
 import type { MarketExchange } from "@/core/domain/market/exchange";
 import { createScanCache } from "@/core/application/scanner/scan-cache";
 import {
@@ -223,7 +223,7 @@ export async function runSdScan(
           // plans price had already invalidated while the chart, loading more
           // history, refused to draw them.
           const limit = publishedScanLimit(held.zoneBaseTime, held.timeframe);
-          const candles =
+          const recent =
             held.timeframe === SD_SCAN_TIMEFRAME && limit <= ZONE_SCAN_WINDOW
               ? fast
               : await pinnedData.fetchKlines({
@@ -232,7 +232,9 @@ export async function runSdScan(
                   limit,
                   signal: deadline,
                 });
-          const price = candles[candles.length - 1]?.close ?? held.entry;
+          const candles = await extendPublishedHistory(pinnedData,
+            { symbol, timeframe: held.timeframe, limit, signal: deadline }, recent, held.zoneBaseTime);
+          const price = candles.at(-1)?.close ?? held.entry;
           const reading = readPublishedSetup(candles, held, price);
           // No reading means the setup outran the deepest window we can fetch.
           // Its stored status stands rather than being overwritten by a guess.

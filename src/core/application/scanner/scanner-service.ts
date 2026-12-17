@@ -1,6 +1,6 @@
 import type { ActiveSetupPort } from "@/core/application/ports/active-setup-port";
 import type { MarketDataPort } from "@/core/application/ports/market-data-port";
-import { createTickerBatches, loadMarketSnapshot, sourcesForMarketData } from "@/core/application/market-data/source-selection";
+import { extendPublishedHistory, createTickerBatches, loadMarketSnapshot, sourcesForMarketData } from "@/core/application/market-data/source-selection";
 import { createScanCache } from "@/core/application/scanner/scan-cache";
 import { emaSeries, rsiSeries } from "@/core/domain/analysis/analysis-engine";
 import {
@@ -69,7 +69,9 @@ export async function runScanner(
         // window has to reach that far back; without it this page read the
         // same setup differently from the board.
         const limit = held ? publishedScanLimit(held.zoneBaseTime, timeframe) : ZONE_SCAN_WINDOW;
-        const { candles, ticker } = await loadMarketSnapshot(sources, { symbol, timeframe, limit }, held?.exchange ?? undefined, tickersBySource);
+        const { candles: recent, ticker, marketData: pinned } = await loadMarketSnapshot(sources, { symbol, timeframe, limit }, held?.exchange ?? undefined, tickersBySource);
+        const candles = held ? await extendPublishedHistory(pinned, { symbol, timeframe, limit }, recent, held.zoneBaseTime) : recent;
+        if (!candles.length) throw new Error("Published setup history incomplete");
         const sd = detectSupplyDemand(candles);
         const published = held
           ? readPublishedSetup(candles, held, candles[candles.length - 1]?.close ?? held.entry, { evaluateLifecycle: held.exchange !== null }).setup

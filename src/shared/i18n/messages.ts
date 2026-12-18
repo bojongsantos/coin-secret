@@ -55,6 +55,7 @@ export const MESSAGES = {
     id: "Cari coin, pair, atau tempel URL TradingView…",
     en: "Search a coin, a pair, or paste a TradingView URL…",
   },
+  "search.short": { id: "Cari", en: "Search" },
   "search.locked": { id: "Cari coin atau pair", en: "Search a coin or pair" },
   "search.submit": { id: "Cari market", en: "Search the market" },
 

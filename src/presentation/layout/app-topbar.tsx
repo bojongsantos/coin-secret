@@ -128,13 +128,13 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
           {canSearch ? (
             <form
               ref={searchBoxRef}
-              className="relative min-w-0 flex-1"
+              className="@container relative min-w-0 flex-1"
               onSubmit={(event) => {
                 event.preventDefault();
                 submit();
               }}
             >
-              <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-2" />
+              <Search className="pointer-events-none absolute left-3 @max-[108px]:hidden top-1/2 size-4 -translate-y-1/2 text-muted-2" />
               <input
                 ref={searchRef}
                 type="search"
@@ -144,6 +144,7 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
                 aria-controls="topbar-symbol-suggestions"
                 aria-autocomplete="list"
                 autoComplete="off"
+                aria-label={t("search.submit")}
                 placeholder={t("search.placeholder")}
                 onChange={(event) => {
                   setQuery(event.target.value);
@@ -173,9 +174,14 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
                     else submit(event.currentTarget.value);
                   }
                 }}
-                className="h-11 w-full rounded-xl border border-border bg-surface pl-11 pr-4 text-[13px] text-foreground placeholder:text-muted-2 focus:border-accent-blue/60 focus:outline-none"
+                className="h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-2 @max-[108px]:pl-2 text-[13px] text-foreground placeholder:text-muted-2 @max-[400px]:placeholder:text-transparent focus:border-accent-blue/60 focus:outline-none"
               />
 
+              {!query && (
+                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-10 flex items-center text-[13px] text-muted-2 @max-[108px]:left-2 @min-[400px]:hidden">
+                  {t("search.short")}
+                </span>
+              )}
               {suggestions.length > 0 && (
                 <ul
                   id="topbar-symbol-suggestions"
@@ -209,11 +215,11 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
           ) : (
             <Link
               href="/pricing"
-              className="relative flex h-11 min-w-0 flex-1 items-center gap-2 max-[420px]:justify-center max-[420px]:px-0 rounded-xl border border-border bg-surface pl-11 pr-3 text-[13px] text-muted-2 transition-colors hover:border-border-strong hover:text-muted"
+              className="@container flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl border border-border bg-surface text-[13px] text-muted-2 transition-colors hover:border-border-strong hover:text-muted"
             >
-              <Search className="pointer-events-none absolute left-4 size-4 max-[420px]:static text-muted-2" />
-              <span className="truncate max-[420px]:sr-only">{t("search.locked")}</span>
-              <span className="ml-auto hidden min-[420px]:inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-blue/40 bg-accent-blue/10 px-2 py-0.5 text-[10px] font-bold text-accent-blue">
+              <Search className="size-4 shrink-0 text-muted-2 @min-[250px]:ml-4" />
+              <span className="ml-2 @max-[250px]:sr-only">{t("search.locked")}</span>
+              <span className="ml-auto mr-3 hidden @min-[250px]:inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-blue/40 bg-accent-blue/10 px-2 py-0.5 text-[10px] font-bold text-accent-blue">
                 <Lock className="size-3" />
                 {t("common.pro")}
               </span>

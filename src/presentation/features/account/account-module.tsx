@@ -117,7 +117,7 @@ export function AccountModule({ user, googleLink }: { user: CurrentUserDto; goog
         </Card>
 
         <Card title={t("billing.changePassword")}>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <PasswordField
               aria-label={t("billing.currentPassword")}
               autoComplete="current-password"

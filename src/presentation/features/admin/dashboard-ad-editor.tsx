@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- Preview uses admin-managed URLs and optimized uploads. */
+import { WrappingField } from "./wrapping-field";
 import { useState } from "react";
 
 type Ad = { image: string; alt: string; href: string };
@@ -63,13 +64,13 @@ export function DashboardAdEditor({ initialAd }: { initialAd: Ad | null }) {
             <input key={fileVersion} type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className={inputClass} />
           </label>
           <label className="block text-sm">Image URL (optional when uploading)
-            <input value={draft.image.startsWith("data:") ? "" : draft.image} onChange={(event) => setDraft({ ...draft, image: event.target.value })} maxLength={2048} className={inputClass} />
+            <WrappingField value={draft.image.startsWith("data:") ? "" : draft.image} onChange={(event) => setDraft({ ...draft, image: event.target.value })} maxLength={2048} className={inputClass} />
           </label>
           <label className="block text-sm">Image description
-            <input required value={draft.alt} onChange={(event) => setDraft({ ...draft, alt: event.target.value })} maxLength={200} className={inputClass} />
+            <WrappingField required value={draft.alt} onChange={(event) => setDraft({ ...draft, alt: event.target.value })} maxLength={200} className={inputClass} />
           </label>
           <label className="block text-sm">Destination URL
-            <input type="url" required value={draft.href} onChange={(event) => setDraft({ ...draft, href: event.target.value })} maxLength={2048} className={inputClass} />
+            <WrappingField type="url" required value={draft.href} onChange={(event) => setDraft({ ...draft, href: event.target.value })} maxLength={2048} className={inputClass} />
           </label>
           <div className="flex flex-wrap gap-3">
             <button type="submit" className="rounded-lg bg-accent px-4 py-2 text-sm text-white">{busy ? "Working…" : saved ? "Save changes" : "Add ad"}</button>

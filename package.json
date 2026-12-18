@@ -8,7 +8,7 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit --pretty false",
+    "typecheck": "next typegen && tsc --noEmit --pretty false",
     "test": "tsx --test tests/**/*.test.ts",
     "test:security": "node scripts/security-smoke.mjs",
     "test:watch": "tsx --test --watch tests/**/*.test.ts",

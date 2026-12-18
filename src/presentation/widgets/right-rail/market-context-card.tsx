@@ -45,8 +45,8 @@ function MetricRow({
   t: Translate;
 }) {
   return (
-    <div className="flex min-h-10 items-center justify-between gap-3 py-2">
-      <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <p className="shrink-0 text-[15px] font-medium text-muted">{label}</p>
         {help && (
           <Tooltip content={warning ? `${help}
@@ -62,7 +62,7 @@ ${t("metric.unavailableNote")}` : help}>
         )}
         {hint && !warning && <p className="truncate text-[12px] text-muted-2">{hint}</p>}
       </div>
-      <div className="flex shrink-0 items-center gap-2.5 text-right">
+      <div className="ml-auto flex flex-wrap items-center gap-2.5 text-right">
         <span
           className={`text-[16px] font-semibold tabular-nums ${
             tone === "positive" ? "text-positive" : tone === "negative" ? "text-negative" : ""
@@ -82,17 +82,17 @@ export function MarketContextCard({ data }: { data: MarketContext }) {
     <section className="cs-card @container p-5">
       <h3 className="text-[16px] font-semibold">{t("rail.marketContext")}</h3>
 
-      <div className="mt-5 grid grid-cols-1 gap-4 @[300px]:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-4 @[420px]:grid-cols-2">
         {[data.btc, data.eth].map((coin) => {
           return (
             <div key={coin.id} className="rounded-2xl border border-border bg-surface-2 p-4">
               <p className="truncate text-[14px] font-semibold uppercase tracking-wide text-muted-2">
                 {coin.label}/USDT
               </p>
-              <div className="mt-3 flex items-center gap-4">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <CoinIcon symbol={`${coin.label}USDT`} size={48} />
                 <div className="min-w-0">
-                  <p className="truncate text-[27px] font-bold tabular-nums leading-none">
+                  <p className="text-[23px] @[480px]:text-[27px] font-bold tabular-nums leading-none">
                     {coin.value === "—" ? coin.value : `$${coin.value}`}
                   </p>
                   <Delta value={coin.change} direction={coin.direction} className="mt-2 text-[15px]" />

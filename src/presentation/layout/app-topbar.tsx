@@ -179,7 +179,7 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
                 <ul
                   id="topbar-symbol-suggestions"
                   role="listbox"
-                  className="absolute left-0 top-full z-30 mt-1.5 w-full overflow-hidden rounded-xl border border-border bg-surface shadow-2xl"
+                  className="absolute left-0 top-full z-30 mt-1.5 w-full max-sm:w-[calc(100vw-7rem)] overflow-hidden rounded-xl border border-border bg-surface shadow-2xl"
                 >
                   {suggestions.map((symbol, index) => (
                     <li key={symbol} role="option" aria-selected={index === activeIndex}>
@@ -208,11 +208,11 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
           ) : (
             <Link
               href="/pricing"
-              className="relative flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-surface pl-11 pr-3 text-[13px] text-muted-2 transition-colors hover:border-border-strong hover:text-muted"
+              className="relative flex h-11 min-w-0 flex-1 items-center gap-2 max-[420px]:justify-center max-[420px]:px-0 rounded-xl border border-border bg-surface pl-11 pr-3 text-[13px] text-muted-2 transition-colors hover:border-border-strong hover:text-muted"
             >
-              <Search className="pointer-events-none absolute left-4 size-4 text-muted-2" />
-              <span className="truncate">{t("search.locked")}</span>
-              <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-blue/40 bg-accent-blue/10 px-2 py-0.5 text-[10px] font-bold text-accent-blue">
+              <Search className="pointer-events-none absolute left-4 size-4 max-[420px]:static text-muted-2" />
+              <span className="truncate max-[420px]:sr-only">{t("search.locked")}</span>
+              <span className="ml-auto hidden min-[420px]:inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-blue/40 bg-accent-blue/10 px-2 py-0.5 text-[10px] font-bold text-accent-blue">
                 <Lock className="size-3" />
                 {t("common.pro")}
               </span>

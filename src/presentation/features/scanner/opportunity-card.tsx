@@ -18,7 +18,7 @@ export function OpportunityCard({ data }: OpportunityCardProps) {
   return (
     <Link
       href={`/analysis?symbol=${data.pair.symbol}`}
-      className="card flex w-[290px] shrink-0 flex-col gap-3 p-4 transition-colors hover:border-border-strong"
+      className="card flex w-full sm:w-[290px] shrink-0 flex-col gap-3 p-4 transition-colors hover:border-border-strong"
     >
       <div className="flex items-start justify-between">
         <span className="flex size-6 items-center justify-center rounded-md bg-surface-3 text-[11px] font-bold text-muted-2">

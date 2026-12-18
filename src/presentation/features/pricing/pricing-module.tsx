@@ -140,7 +140,7 @@ export function PricingModule({ initialPeriod, authenticated, plan, periodEnd, q
   }
 
   return (
-    <div className="cs-panel p-5 sm:p-8 xl:p-12">
+    <div className="cs-panel p-3 sm:p-8 xl:p-12">
       <Reveal as="header" stagger className="mx-auto max-w-2xl text-center">
         <h1 className="cs-heading-gradient text-balance text-[28px] font-bold leading-tight tracking-tight sm:text-[34px]">
           {t("pricing.headlineA")}
@@ -220,17 +220,17 @@ export function PricingModule({ initialPeriod, authenticated, plan, periodEnd, q
 
       <Reveal as="section" className="mt-12">
         <h2 id="comparison" className="scroll-mt-28 text-[15px] font-semibold">{t("pricing.comparison")}</h2>
-        <div className="mt-4 overflow-x-auto rounded-2xl border border-border">
-          <table className="w-full min-w-[520px] text-left">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-border">
+          <table className="w-full table-fixed text-left [overflow-wrap:anywhere] sm:table-auto max-sm:[&_tr>*:not(:first-child)]:text-center max-sm:[&_svg]:mx-auto">
             <thead className="bg-gradient-to-r from-[#38569f] to-accent-blue text-white">
               <tr className="text-[12px] font-semibold">
-                <th scope="col" className="px-5 py-3.5">
+                <th scope="col" className="px-1.5 py-3 sm:px-5 sm:py-3.5">
                   {t("pricing.benefits")}
                 </th>
-                <th scope="col" className="w-32 px-5 py-3.5">
+                <th scope="col" className="w-[26%] sm:w-32 px-1.5 py-3 sm:px-5 sm:py-3.5">
                   {t("common.free")}
                 </th>
-                <th scope="col" className="w-32 px-5 py-3.5">
+                <th scope="col" className="w-[26%] sm:w-32 px-1.5 py-3 sm:px-5 sm:py-3.5">
                   {t("common.pro")}
                 </th>
               </tr>
@@ -238,15 +238,15 @@ export function PricingModule({ initialPeriod, authenticated, plan, periodEnd, q
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className="border-t border-border bg-surface">
-                  <td className="px-5 py-3.5 text-[12.5px]">{row.name}</td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-1.5 py-3 sm:px-5 sm:py-3.5 text-[12.5px]">{row.name}</td>
+                  <td className="px-1.5 py-3 sm:px-5 sm:py-3.5">
                     {row.free === true ? (
                       <Check className="size-4 text-positive" aria-label={t("pricing.included")} />
                     ) : (
                       <span className="text-[12.5px] text-muted">{row.free}</span>
                     )}
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-1.5 py-3 sm:px-5 sm:py-3.5">
                     {row.pro === true ? (
                       <Check className="size-4 text-positive" aria-label={t("pricing.included")} />
                     ) : (

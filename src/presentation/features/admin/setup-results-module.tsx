@@ -67,7 +67,7 @@ export function SetupResultsModule() {
 
       {rows !== null && rows.length > 0 && (
         <div className="card overflow-x-auto">
-          <table className="w-full border-collapse text-left text-[12px]">
+          <table className="admin-records w-full border-collapse text-left text-[12px]">
             <thead>
               <tr className="border-b border-border bg-surface-2/40 text-[10px] uppercase text-muted-2">
                 <th className="px-3 py-2 font-semibold">{t("zones.pair")}</th>
@@ -80,17 +80,17 @@ export function SetupResultsModule() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-border/60 last:border-b-0">
-                  <td className="px-3 py-2 font-semibold">
+                  <td data-label={t("zones.pair")} className="px-3 py-2 font-semibold">
                     {row.symbol}
                     <span className="ml-1 text-[10px] font-medium text-muted-2">{row.timeframe}</span>
                   </td>
-                  <td className="px-3 py-2 uppercase text-muted">{row.direction}</td>
-                  <td className="px-3 py-2 tabular-nums">{row.confidence}%</td>
-                  <td className="px-3 py-2 text-muted-2">
+                  <td data-label={t("admin.direction")} className="px-3 py-2 uppercase text-muted">{row.direction}</td>
+                  <td data-label={t("zones.confidence")} className="px-3 py-2 tabular-nums">{row.confidence}%</td>
+                  <td data-label={t("admin.finished")} className="px-3 py-2 text-muted-2">
                     {new Date(row.resultAt).toLocaleString("id-ID")}
                   </td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center justify-end gap-2">
+                  <td data-label={t("admin.image")} className="px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setPreview(`/api/admin/setup-results/${row.id}`)}

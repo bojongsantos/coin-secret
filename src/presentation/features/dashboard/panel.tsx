@@ -47,17 +47,17 @@ export function Panel({
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2.5 text-[20px] font-bold tracking-tight sm:text-[22px]">
           {icon}
-          <TwoTone text={title} />
+          <span><TwoTone text={title} /></span>
         </h2>
         {onRefresh && (
           <button
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
-            className="cs-primary inline-flex h-8 shrink-0 items-center gap-2 rounded-lg px-3 text-[11px] font-semibold text-white disabled:opacity-50"
+            className="cs-primary inline-flex h-10 sm:h-8 shrink-0 items-center gap-2 rounded-lg px-3 text-[11px] font-semibold text-white disabled:opacity-50"
           >
             {refreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-            {t("common.refresh")}
+            <span className="max-sm:sr-only">{t("common.refresh")}</span>
           </button>
         )}
       </div>

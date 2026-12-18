@@ -79,7 +79,7 @@ export function AccountModule({ user, googleLink }: { user: CurrentUserDto; goog
       <h1 className="text-[22px] font-bold tracking-tight">{t("billing.title")}</h1>
       <p className="mt-1 text-[13px] text-muted">{t("billing.subtitle")}</p>
 
-      <Reveal stagger className="mt-6 flex flex-col gap-5">
+      <Reveal stagger className="mt-6 flex flex-col gap-5 [overflow-wrap:anywhere]">
         {/* The same visual banner keeps each account's actual plan and action. */}
         <section
           className="cs-card cs-account-banner min-h-44 p-5"

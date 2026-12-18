@@ -36,8 +36,8 @@ export function PatternCard({ pattern, levels, riskReward, precision }: PatternC
   const riskKey = domainMessageKey("risk", pattern.riskLevel);
 
   return (
-    <section className="cs-card flex min-w-0 flex-col p-4 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/15">
-      <div className="flex items-center justify-between gap-3">
+    <section className="cs-card @container flex min-w-0 flex-col p-4 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/15">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-[14px] font-semibold">{t("plan.tradingPlan")}</h3>
         <span
           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold ${
@@ -64,7 +64,7 @@ export function PatternCard({ pattern, levels, riskReward, precision }: PatternC
       </div>
 
       {/* Confidence and risk side by side, as two readings of the same plan. */}
-      <div className="mt-5 grid grid-cols-2 gap-3">
+      <div className="mt-5 grid @[280px]:grid-cols-2 gap-3">
         <div className="rounded-xl border border-border bg-surface-2 p-3">
           <div className="flex items-baseline justify-between gap-2">
             <p className="text-[11px] font-medium text-muted-2">{t("plan.confidence")}</p>
@@ -99,12 +99,12 @@ export function PatternCard({ pattern, levels, riskReward, precision }: PatternC
               return (
                 <li
                   key={level.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5"
                 >
                   <span className="text-[12.5px] font-medium text-muted">
                     {levelLabel(t, level.label)}
                   </span>
-                  <span className="flex items-center gap-2.5">
+                  <span className="ml-auto flex flex-wrap items-center justify-end gap-2.5">
                     <span
                       className={`text-[11px] font-medium tabular-nums ${
                         isStop ? "text-negative" : positive ? "text-positive" : "text-muted-2"
@@ -125,7 +125,7 @@ export function PatternCard({ pattern, levels, riskReward, precision }: PatternC
             })}
           </ul>
 
-          <div className="mt-1.5 flex items-center justify-between rounded-xl border border-accent-blue/30 bg-gradient-to-r from-accent-blue/15 to-accent/15 px-3.5 py-2.5">
+          <div className="mt-1.5 flex flex-wrap items-center justify-between rounded-xl border border-accent-blue/30 bg-gradient-to-r from-accent-blue/15 to-accent/15 px-3.5 py-2.5">
             <span className="text-[12.5px] font-medium text-foreground">{t("plan.riskReward")}</span>
             <span className="text-[14px] font-bold tabular-nums">1 : {riskReward.toFixed(0)}</span>
           </div>

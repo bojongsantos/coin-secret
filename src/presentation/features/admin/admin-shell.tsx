@@ -83,12 +83,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border px-4 sm:px-6">
           <button aria-label="Open admin navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="md:hidden"><Menu className="size-5" /></button>
           <h1 className="text-sm font-bold tracking-tight">CoinSecret Backoffice</h1>
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-2">
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-muted-2">
             <span className="size-1.5 rounded-full bg-positive" />
             Admin workspace
           </span>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto [overflow-wrap:anywhere]">{children}</main>
       </div>
     </div>
   );

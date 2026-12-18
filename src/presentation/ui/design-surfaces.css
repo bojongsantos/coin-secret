@@ -176,3 +176,48 @@
   .cs-plan-pro::before { animation: none; }
   .cs-primary:hover { translate: none; }
 }
+
+@media (width < 640px) {
+  .cs-signal-row {
+    grid-template-columns: minmax(0, 1fr) minmax(5rem, 40%);
+    row-gap: 0.25rem;
+  }
+  .cs-signal-row > :first-child { grid-row: span 2; }
+  .cs-signal-row > :nth-child(n+3) { justify-self: end; max-width: 100%; }
+  .cs-signal-row > :last-child > span { max-width: 100%; }
+}
+
+/* Keep each record together when the admin sidebar leaves too little room for a table. */
+@media (width < 1280px) {
+  table.admin-records, .admin-records tbody, .admin-records tr {
+    display: block;
+    min-width: 0;
+  }
+  .admin-records thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .admin-records tr { padding: 0.75rem; }
+  .admin-records tbody tr:nth-child(even) { background: var(--color-surface-2); }
+  .admin-records td { display: block; padding: 0.375rem; }
+  .admin-records td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.25rem;
+    font: 600 0.6875rem/1.4 var(--font-sans, sans-serif);
+    color: var(--color-muted);
+    text-transform: none;
+  }
+  .admin-records :is(input, select, button) { max-width: 100%; min-height: 2.5rem; }
+  .admin-records td > div.flex { justify-content: flex-start; }
+}
+@media (640px <= width < 1280px) {
+  .admin-records tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-records td[colspan] { grid-column: 1 / -1; }
+}

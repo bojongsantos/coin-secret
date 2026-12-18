@@ -60,11 +60,11 @@ function SetupRowContent({ hit, max, t, prominent = false }: { hit: SdScanHit; m
       <div className="flex min-w-0 items-center gap-2.5">
         <CoinIcon symbol={hit.symbol} size={prominent ? 32 : 26} />
         <div className="min-w-0">
-          <p className={`truncate font-bold leading-tight ${prominent ? "text-[15px]" : "text-[13px]"}`}>
+          <p className={`break-words font-bold leading-tight sm:truncate ${prominent ? "text-[15px]" : "text-[13px]"}`}>
             {hit.base}
             <span className={`${prominent ? "text-[10px]" : "text-[9px]"} font-medium text-muted-2`}>/USDT</span>
           </p>
-          <p className={`mt-1 flex items-center gap-1.5 leading-tight tabular-nums ${prominent ? "text-[10px]" : "text-[9px]"}`}>
+          <p className={`mt-1 flex flex-wrap items-center gap-1.5 leading-tight tabular-nums ${prominent ? "text-[10px]" : "text-[9px]"}`}>
             <span className={up ? "text-positive" : "text-negative"}>
               {up ? "+" : ""}
               {hit.change24h.toFixed(2)}%

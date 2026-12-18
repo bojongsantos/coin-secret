@@ -124,7 +124,7 @@ export function AccountModule({ user, googleLink }: { user: CurrentUserDto; goog
               value={currentPassword}
               onChange={(event) => setCurrentPassword(event.target.value)}
               placeholder={t("billing.currentPassword")}
-              className="h-11 rounded-xl border border-border bg-surface-2 px-3.5 text-[13px] placeholder:text-muted-2 focus:border-accent-blue/60 focus:outline-none"
+              className="h-11 w-full min-w-0 rounded-xl border border-border bg-surface-2 px-3.5 text-[13px] placeholder:text-muted-2 focus:border-accent-blue/60 focus:outline-none"
             />
             <PasswordField
               aria-label={t("billing.newPassword")}
@@ -133,7 +133,7 @@ export function AccountModule({ user, googleLink }: { user: CurrentUserDto; goog
               value={newPassword}
               onChange={(event) => setNewPassword(event.target.value)}
               placeholder={t("billing.newPassword")}
-              className="h-11 rounded-xl border border-border bg-surface-2 px-3.5 text-[13px] placeholder:text-muted-2 focus:border-accent-blue/60 focus:outline-none"
+              className="h-11 w-full min-w-0 rounded-xl border border-border bg-surface-2 px-3.5 text-[13px] placeholder:text-muted-2 focus:border-accent-blue/60 focus:outline-none"
             />
           </div>
           <button

@@ -5,7 +5,7 @@ import { PublicLinks } from "@/presentation/features/legal/public-links";
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Loader2, ShieldCheck } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { PLAN_CAPABILITIES } from "@/core/domain/access/plan-catalog";
 import {
   type BillingQuote,
@@ -13,7 +13,6 @@ import {
   type BillingPeriod,
 } from "@/core/domain/billing/plans";
 import type { SubscriptionPlan } from "@/core/domain/identity";
-import type { ProviderCopy } from "@/core/domain/billing/provider-copy";
 import { useT, type Translate } from "@/presentation/hooks/use-translate";
 import { Reveal } from "@/presentation/ui/reveal";
 import { domainMessageKey } from "@/shared/i18n/messages";
@@ -23,7 +22,6 @@ interface PricingModuleProps {
   authenticated: boolean;
   plan: SubscriptionPlan | null;
   periodEnd: string | null;
-  provider: ProviderCopy;
   quotes: Record<BillingPeriod, BillingQuote | null>;
 }
 
@@ -91,7 +89,7 @@ function PlanCard({
   );
 }
 
-export function PricingModule({ initialPeriod, authenticated, plan, periodEnd, provider, quotes }: PricingModuleProps) {
+export function PricingModule({ initialPeriod, authenticated, plan, periodEnd, quotes }: PricingModuleProps) {
   const { t, locale } = useT();
   const [period, setPeriod] = useState<BillingPeriod>(initialPeriod);
   const [loading, setLoading] = useState(false);
@@ -262,19 +260,6 @@ export function PricingModule({ initialPeriod, authenticated, plan, periodEnd, p
         </div>
       </Reveal>
 
-      <Reveal
-        as="section"
-        className="cs-card mt-6 flex gap-3.5 p-5"
-      >
-        <ShieldCheck className="size-5 shrink-0 text-muted-2" />
-        <div className="text-[12px] leading-relaxed text-muted">
-          <p className="font-semibold text-foreground">{t("pricing.beforeYouPay")}</p>
-          <p className="mt-2">
-            {provider.assurance[locale]} {t("pricing.noteUpfrontPlain")} {t("pricing.noteExpiry")}{" "}
-            {t("pricing.noteDisclaimer")}
-          </p>
-        </div>
-      </Reveal>
       <footer><PublicLinks /></footer>
     </div>
   );

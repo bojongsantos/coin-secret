@@ -236,10 +236,6 @@ export const MESSAGES = {
   "pricing.startFree": { id: "Mulai Gratis", en: "Start for Free" },
   "pricing.subscribe": { id: "Berlangganan", en: "Subscribe" },
   "pricing.benefits": { id: "Manfaat", en: "Benefits" },
-  "pricing.noteUpfrontPlain": {
-    id: "Pro dibayar sekali di muka untuk periode yang dipilih dan tidak diperpanjang otomatis; tidak ada tagihan berulang. Minimum pembayaran berbeda untuk tiap aset dan jaringan. Jika checkout menolak jumlahnya, pilih aset pembayaran lain.",
-    en: "Pro is paid once up front for the period you choose and does not auto-renew; there are no recurring charges. Minimum amounts vary by asset and network. If checkout rejects the amount, choose another payment asset.",
-  },
   "pricing.subhead": {
     id: "Berhenti menyisir chart berjam-jam. CoinSecret memindai pasar untukmu dan menyerahkan rencana trading yang siap dieksekusi.",
     en: "Stop scrolling charts for hours. CoinSecret scans the market for you and delivers trading plans ready to execute.",
@@ -288,22 +284,6 @@ export const MESSAGES = {
   "pricing.notIncluded": { id: "Tidak termasuk", en: "Not included" },
   "pricing.comparison": { id: "Perbandingan lengkap", en: "Full comparison" },
   "pricing.capabilityColumn": { id: "Kemampuan", en: "Capability" },
-  "pricing.beforeYouPay": {
-    id: "Yang perlu Anda ketahui sebelum membayar",
-    en: "What to know before you pay",
-  },
-  "pricing.noteUpfront": {
-    id: "Pro dibayar sekali di muka untuk periode yang Anda pilih dan **tidak** diperpanjang otomatis. Tidak ada tagihan berulang.",
-    en: "Pro is paid once up front for the period you choose and does **not** renew automatically. There is no recurring charge.",
-  },
-  "pricing.noteExpiry": {
-    id: "Setelah masa aktif berakhir, akun kembali ke Free. Riwayat pembayaran dan data akun Anda tetap tersimpan.",
-    en: "When the period ends the account returns to Free. Your payment history and account data are kept.",
-  },
-  "pricing.noteDisclaimer": {
-    id: "CoinSecret adalah alat analisis teknikal berbasis aturan. Ia tidak memberi nasihat investasi dan tidak menjanjikan hasil.",
-    en: "CoinSecret is a rule-based technical analysis tool. It gives no investment advice and promises no outcome.",
-  },
 
   // ------------------------------------------------------------ capabilities
   "capability.coins": { id: "Coin dan token", en: "Coins and tokens" },

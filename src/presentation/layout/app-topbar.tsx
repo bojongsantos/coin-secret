@@ -11,6 +11,7 @@ import {
   mergeSearchableSymbols,
   normalizeUsdtSymbol,
 } from "@/core/domain/market/symbol";
+import Image from "next/image";
 import type { CurrentUserDto } from "@/core/domain/identity";
 import { authClient, AUTH_STATE_CHANGED_EVENT, notifyAuthStateChanged } from "@/infrastructure/auth/auth-client";
 import { fetchSearchableSymbols } from "@/infrastructure/market-data/symbol-catalog-client";
@@ -241,7 +242,7 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
                 className="flex h-11 items-center gap-2.5 rounded-xl border border-border bg-surface px-1.5 transition-colors hover:border-border-strong sm:pr-3"
               >
                 <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent-blue to-accent text-[11px] font-bold uppercase text-white">
-                  {user.name.slice(0, 2)}
+                  {user.image ? <Image unoptimized src={user.image} width={32} height={32} alt="" className="size-full rounded-lg object-cover" /> : user.name.slice(0, 2)}
                 </span>
                 <span className="hidden text-left sm:block">
                   <span className="block max-w-36 truncate text-[12.5px] font-bold leading-tight">

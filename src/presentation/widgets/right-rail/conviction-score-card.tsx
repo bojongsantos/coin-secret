@@ -44,7 +44,7 @@ export function ConvictionScoreCard({ data }: { data: ConvictionScore }) {
       {/* Ring beside its parts, not above them: the four contributions are a
           reading of the number, and side by side they are read as one thing. */}
       <div className="mt-6 flex flex-col items-center gap-6 @[420px]:flex-row @[420px]:justify-between @[420px]:gap-6">
-        <div className="shrink-0">
+        <div className="max-w-full shrink-0">
           {waiting ? (
             <span className="block w-32 py-10 text-center text-[13px] font-semibold text-muted-2">
               {t("rail.waitingForData")}

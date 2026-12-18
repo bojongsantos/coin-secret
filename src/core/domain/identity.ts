@@ -4,6 +4,7 @@ export type SubscriptionPlan = "FREE" | "PREMIUM";
 export interface CurrentUserDto {
   id: string;
   name: string;
+  image?: string | null;
   email: string;
   role: UserRole;
   plan: SubscriptionPlan;

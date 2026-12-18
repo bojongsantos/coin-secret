@@ -9,6 +9,7 @@ import type { CurrentUserDto } from "@/core/domain/identity";
 import { authClient } from "@/infrastructure/auth/auth-client";
 import { useT } from "@/presentation/hooks/use-translate";
 import { Reveal } from "@/presentation/ui/reveal";
+import { ProfilePicture } from "./profile-picture";
 import { PasswordField } from "@/presentation/ui/password-field";
 
 interface PaymentRow {
@@ -105,6 +106,7 @@ export function AccountModule({ user, googleLink }: { user: CurrentUserDto; goog
         </section>
 
         <Card title={t("billing.profile")}>
+          <ProfilePicture user={user} />
           {googleLink}
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label={t("auth.name")}>{user.name}</Field>

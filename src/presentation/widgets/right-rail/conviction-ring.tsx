@@ -40,8 +40,8 @@ export function ConvictionRing({ score }: ConvictionRingProps) {
   const dashOffset = C * (1 - progress);
 
   return (
-    <div className="relative flex items-center justify-center" style={{ width: SIZE, height: SIZE }}>
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE}>
+    <div className="relative flex aspect-square max-w-full items-center justify-center" style={{ width: SIZE }}>
+      <svg className="size-full" viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE}>
         {/* A broad track keeps the score readable at a glance, like the supplied design. */}
         <circle
           cx={SIZE / 2}

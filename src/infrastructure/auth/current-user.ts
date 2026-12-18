@@ -1,5 +1,6 @@
 import "server-only";
 
+import { profileImage } from "@/core/domain/identity/avatar";
 import { cache } from "react";
 import { headers } from "next/headers";
 import type { CurrentUserDto, SubscriptionPlan, UserRole } from "@/core/domain/identity";
@@ -27,7 +28,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUserDto | null> => 
     record.subscription?.currentPeriodEnd,
     new Date(),
   );
-  return { id: record.id, name: record.name, email: record.email, emailVerified: record.emailVerified, role: record.role as UserRole, plan,
+  return { id: record.id, image: profileImage(session.user.image), name: record.name, email: record.email, emailVerified: record.emailVerified, role: record.role as UserRole, plan,
     accessExpiresAt: record.subscription?.currentPeriodEnd?.toISOString() ?? null,
     accessSource: record.subscription?.provider ?? null,
   };

@@ -45,6 +45,7 @@ export function MarketOverview({
   context,
   sentiment,
   analysis,
+  pendingAnalysis = false,
   loading = false,
   onRefresh,
   refreshing,
@@ -55,6 +56,7 @@ export function MarketOverview({
   context: MarketContext | null;
   sentiment: SentimentData | null;
   analysis?: AnalysisResult | null;
+  pendingAnalysis?: boolean;
   loading?: boolean;
   onRefresh?: () => void;
   refreshing?: boolean;
@@ -70,14 +72,14 @@ export function MarketOverview({
       onRefresh={onRefresh}
       refreshing={refreshing}
     >
-      <DataStatus error={error} stale={stale} lastUpdated={lastUpdated} loading={loading} onRetry={onRefresh} />
-      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
+      {(!loading || stale || error) && <DataStatus error={error} stale={stale} lastUpdated={lastUpdated} loading={loading} onRetry={onRefresh} />}
+      <div className="grid gap-3.5 min-[760px]:grid-cols-2 xl:grid-cols-[1fr_1.2fr_1fr] [&>*]:min-w-0 min-[760px]:max-xl:[&>:last-child]:col-span-2">
         {loading && !error && !context && !sentiment ? (
           [0, 1].map((item) => (
             <div key={item} aria-label="Loading market data" className="h-72 animate-pulse rounded-2xl border border-border bg-surface" />
           ))
         ) : error && !context && !sentiment ? (
-          <div className="cs-card flex min-h-72 items-center justify-center p-5 sm:col-span-2">
+          <div className="cs-card flex min-h-72 items-center justify-center p-5 min-[760px]:col-span-2">
             <p className="text-center text-[13px] text-muted-2">{t("data.unavailable")}</p>
           </div>
         ) : (
@@ -86,7 +88,7 @@ export function MarketOverview({
             <MarketContextCard data={context ?? marketFallback} />
           </>
         )}
-        <ConvictionScoreCard data={convictionFor(analysis)} />
+        <ConvictionScoreCard loading={pendingAnalysis} data={convictionFor(analysis)} />
       </div>
     </Panel>
   );

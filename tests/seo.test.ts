@@ -7,7 +7,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import type { MetadataRoute } from "next";
 
-function loadSitemap(articleSitemap: () => Promise<Array<{ slug: string; updatedAt: Date }>>) {
+function loadSitemap(articleSitemap: () => Promise<Array<{ slug: string; updatedAt: Date; coverUrl?: string }>>) {
   const exports: { default?: () => Promise<MetadataRoute.Sitemap> } = {};
   runInNewContext(ts.transpileModule(readFileSync("src/app/sitemap.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -24,8 +24,21 @@ test("robots.txt produces a valid configuration without throwing", () => {
   const wildcard = rules.find((rule) => rule.userAgent === "*");
   assert.ok(wildcard, "a wildcard rule is required for every other crawler");
   const disallowed = [wildcard.disallow ?? []].flat();
+  assert.deepEqual([wildcard.allow].flat(), ["/", "/api/news/images/"], "only published news images get an API path exception");
   assert.ok(disallowed.includes("/api/"), "API routes should not be crawled");
   assert.ok(!disallowed.includes("/admin/") && !disallowed.includes("/account/"), "crawlers must reach page-level noindex directives");
+});
+
+test("the image sitemap includes uploaded covers but no external query strings", async () => {
+  const upload = "/api/news/images/123e4567-e89b-42d3-a456-426614174000";
+  const rows = await loadSitemap(async () => [
+    { slug: "local", coverUrl: upload, updatedAt: new Date() },
+    { slug: "absolute", coverUrl: "https://coinsecret.io" + upload, updatedAt: new Date() },
+    { slug: "external", coverUrl: "https://example.org/banner?a=1&b=2", updatedAt: new Date() },
+    { slug: "no-cover", coverUrl: "", updatedAt: new Date() },
+  ])();
+  const images = rows.filter(row => row.images).flatMap(row => row.images);
+  assert.deepEqual([...images], ["https://coinsecret.io" + upload, "https://coinsecret.io" + upload]);
 });
 
 test("the sitemap lists public routes and published article URLs with genuine modification dates", async () => {

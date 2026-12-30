@@ -1,186 +1,53 @@
+/* The hero video and its overlaid chart use the dark palette in both themes. */
 .landing {
-  --cs-card-fill: linear-gradient(135deg, #181818, #080808);
-  --color-border: #222226;
-  --color-border-strong: #414149;
-  --color-accent-blue: #4d75ff;
-  --color-accent: #4d75ff;
-}
-
-.heroBackground {
-  background: #000 url("/media/landing-hero-bg-poster.jpg") center / cover no-repeat;
+  color-scheme: dark;
+  --color-background: #060a13;
+  --color-surface: #0d1424;
+  --color-surface-2: #101a30;
+  --color-surface-3: #18243c;
+  --color-border: #25304a;
+  --color-border-strong: #47597e;
+  --color-foreground: #f6f9ff;
+  --color-muted: #aebbd2;
+  --color-muted-2: #9aa8c6;
+  --color-accent: #365de1;
+  --color-accent-blue: #527eff;
+  --color-accent-2: #9bbaff;
 }
 
 .heroVideo {
-  backface-visibility: hidden;
-  transform: translate3d(0, 0, 0);
-  will-change: transform;
+  opacity: .48;
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
 }
 
-.heroGlow {
-  position: absolute;
-  pointer-events: none;
-  inset: 30% -10% -10%;
-  background: radial-gradient(ellipse 48% 86% at 50% 100%, rgb(47 76 155 / 68%), transparent 78%);
-}
-
-.about,
-.pricing {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-
-.about::before,
-.pricing::before {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  z-index: -1;
-  inset: 0;
-  background: radial-gradient(ellipse 50% 80% at 0% 65%, rgb(28 45 88 / 28%), transparent);
-  animation: landing-light 16s ease-in-out infinite alternate;
-}
-
-.pricing::before {
-  background: radial-gradient(ellipse 55% 85% at 100% 70%, rgb(33 53 109 / 55%), transparent);
-  animation-delay: -7s;
-}
-
-.featureCard {
-  transition: border-color 300ms ease, translate 300ms ease, box-shadow 300ms ease;
-}
-
-@media (hover: hover) {
-  .featureCard:hover {
-    translate: 0 -4px;
-    box-shadow: 0 16px 36px -24px rgb(77 117 255 / 45%);
-  }
-}
-
-@keyframes landing-light {
-  from { opacity: 0.75; transform: translate3d(0, 0, 0); }
-  to { opacity: 1; transform: translate3d(2%, -10px, 0); }
-}
-
-.launchButton {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  min-width: 12rem;
-  padding: 1px;
-  background: rgb(255 255 255 / 14%);
-  box-shadow:
-    0 12px 38px -14px rgb(79 124 255 / 92%),
-    0 0 0 1px rgb(255 255 255 / 8%);
-  animation: button-aura 3.2s ease-in-out infinite;
-}
-
-.launchButton::before {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 220%;
-  aspect-ratio: 1;
-  content: "";
-  background: conic-gradient(
-    from 20deg,
-    transparent 0deg 255deg,
-    rgb(115 171 255 / 18%) 278deg,
-    rgb(220 234 255 / 92%) 316deg,
-    #fff 329deg,
-    rgb(141 113 255 / 64%) 343deg,
-    transparent 360deg
-  );
-  transform: translate(-50%, -50%) rotate(0deg);
-  animation: border-beam 2.8s linear infinite;
-}
-
-.launchButtonInner {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  width: 100%;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  overflow: hidden;
-  border-radius: inherit;
-  padding: 0 1.45rem;
-  background: #4d75ff;
-}
-
-.launchButtonInner::after {
+.heroLight {
   position: absolute;
   inset: 0;
-  content: "";
-  background: linear-gradient(
-    108deg,
-    transparent 23%,
-    rgb(255 255 255 / 8%) 38%,
-    rgb(255 255 255 / 28%) 48%,
-    transparent 63%
-  );
-  transform: translateX(-135%);
-  animation: button-sheen 3.7s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+  pointer-events: none;
+  background: radial-gradient(ellipse 57% 66% at 76% 50%, rgb(45 89 222 / 30%), transparent);
 }
 
-.launchButtonInner > * {
-  position: relative;
-  z-index: 1;
+.highlight {
+  background: linear-gradient(110deg, #72a0ff, #c3dcff);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
 }
 
-.launchButton:focus-visible {
-  outline: 2px solid #b9d1ff;
-  outline-offset: 5px;
+.launch {
+  color: white;
+  background: linear-gradient(105deg, #3554cf, #406cf1);
+  box-shadow: inset 0 1px rgb(255 255 255 / 25%), 0 8px 30px -10px rgb(55 105 255 / 70%);
+  transition: translate 180ms ease, filter 180ms ease;
 }
 
-@keyframes border-beam {
-  to {
-    transform: translate(-50%, -50%) rotate(360deg);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .launch:hover {
+    translate: 0 -2px;
+    filter: brightness(1.12);
   }
 }
 
-@keyframes button-sheen {
-  0%,
-  42% {
-    transform: translateX(-135%);
-  }
-
-  72%,
-  100% {
-    transform: translateX(135%);
-  }
-}
-
-@keyframes button-aura {
-  0%,
-  100% {
-    box-shadow:
-      0 12px 38px -14px rgb(79 124 255 / 74%),
-      0 0 0 1px rgb(255 255 255 / 8%);
-  }
-
-  50% {
-    box-shadow:
-      0 15px 46px -12px rgb(112 91 255 / 95%),
-      0 0 0 1px rgb(255 255 255 / 13%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .heroGlow,
-  .about::before,
-  .pricing::before,
-  .launchButton,
-  .launchButton::before,
-  .launchButtonInner::after {
-    animation: none;
-  }
-
-  .launchButton::before {
-    background: linear-gradient(90deg, rgb(135 181 255 / 82%), rgb(172 142 255 / 78%));
-  }
-
-  .featureCard:hover { translate: none; }
+@media (forced-colors: active) {
+  .highlight { color: CanvasText; }
 }

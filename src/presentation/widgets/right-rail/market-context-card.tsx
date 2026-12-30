@@ -26,7 +26,6 @@ function MetricRow({
   value,
   direction,
   change,
-  hint,
   tone,
   warning,
   hideDelta,
@@ -37,7 +36,6 @@ function MetricRow({
   value: string;
   direction: "up" | "down" | "flat";
   change: number;
-  hint?: string;
   tone?: "positive" | "negative";
   warning?: boolean;
   hideDelta?: boolean;
@@ -47,7 +45,7 @@ function MetricRow({
   return (
     <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <p className="shrink-0 text-[15px] font-medium text-muted">{label}</p>
+        <p className="shrink-0 text-[13px] font-medium text-muted">{label}</p>
         {help && (
           <Tooltip content={warning ? `${help}
 
@@ -60,11 +58,10 @@ ${t("metric.unavailableNote")}` : help}>
             <ShieldAlert className="size-3 shrink-0 text-warning" aria-hidden="true" />
           </span>
         )}
-        {hint && !warning && <p className="truncate text-[12px] text-muted-2">{hint}</p>}
       </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2.5 text-right">
+      <div className="ml-auto flex flex-wrap items-center gap-1.5 text-right">
         <span
-          className={`text-[16px] font-semibold tabular-nums ${
+          className={`text-sm font-bold tabular-nums ${
             tone === "positive" ? "text-positive" : tone === "negative" ? "text-negative" : ""
           }`}
         >
@@ -79,37 +76,34 @@ ${t("metric.unavailableNote")}` : help}>
 export function MarketContextCard({ data }: { data: MarketContext }) {
   const { t } = useT();
   return (
-    <section className="cs-card @container p-5">
-      <h3 className="text-[16px] font-semibold">{t("rail.marketContext")}</h3>
+    <section className="cs-card @container flex flex-col p-4">
+      <h3 className="text-base font-bold">{t("rail.marketContext")}</h3>
 
-      <div className="mt-5 grid grid-cols-1 gap-4 @[420px]:grid-cols-2">
+      <div className="mt-4 grid grid-cols-2 gap-2">
         {[data.btc, data.eth].map((coin) => {
           return (
-            <div key={coin.id} className="rounded-2xl border border-border bg-surface-2 p-4">
-              <p className="truncate text-[14px] font-semibold uppercase tracking-wide text-muted-2">
-                {coin.label}/USDT
+            <div key={coin.id} className="min-w-0 rounded-xl border border-border bg-surface-2 p-2.5 @[400px]:p-3">
+              <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold uppercase text-muted">
+                <CoinIcon symbol={`${coin.label}USDT`} size={20} />
+                <span>{coin.label}/USDT</span>
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <CoinIcon symbol={`${coin.label}USDT`} size={48} />
-                <div className="min-w-0">
-                  <p className="text-[23px] @[480px]:text-[27px] font-bold tabular-nums leading-none">
-                    {coin.value === "—" ? coin.value : `$${coin.value}`}
-                  </p>
-                  <Delta value={coin.change} direction={coin.direction} className="mt-2 text-[15px]" />
-                </div>
+              <div className="mt-2 min-w-0">
+                <p className="font-display text-lg @[368px]:text-xl @[480px]:text-2xl font-bold tabular-nums leading-none">
+                  {coin.value === "—" ? coin.value : `$${coin.value}`}
+                </p>
+                <Delta value={coin.change} direction={coin.direction} className="mt-1 text-xs" />
               </div>
             </div>
           );
         })}
       </div>
 
-      <div className="mt-5 divide-y divide-border/60 border-t border-border pt-1">
+      <div className="mt-3 flex flex-1 flex-col justify-evenly divide-y divide-border">
         <MetricRow
           label={data.fundingRate.label}
           value={data.fundingRate.value}
           direction={data.fundingRate.direction}
           change={data.fundingRate.change}
-          hint={data.fundingRate.hint}
           tone={data.fundingRate.tone}
           warning={data.fundingRate.warning}
           help={metricHelp(t, data.fundingRate.id)}
@@ -121,7 +115,6 @@ export function MarketContextCard({ data }: { data: MarketContext }) {
           value={data.openInterest.value}
           direction={data.openInterest.direction}
           change={data.openInterest.change}
-          hint={data.openInterest.hint}
           warning={data.openInterest.warning}
           help={metricHelp(t, data.openInterest.id)}
           t={t}
@@ -132,7 +125,6 @@ export function MarketContextCard({ data }: { data: MarketContext }) {
           value={data.dominance.value}
           direction={data.dominance.direction}
           change={data.dominance.change}
-          hint={data.dominance.hint}
           warning={data.dominance.warning}
           help={metricHelp(t, data.dominance.id)}
           t={t}

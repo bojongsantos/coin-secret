@@ -1,9 +1,9 @@
 /* Shared visual surfaces; feature data and entitlement rules stay with their owners. */
 :root {
-  --cs-panel-fill: linear-gradient(145deg, #060606 55%, #0a0a0a);
-  --cs-card-fill: linear-gradient(135deg, #181818, #080808);
-  --cs-edge: #38383e;
-  --cs-glow: rgb(53 85 177 / 23%);
+  --cs-panel-fill: linear-gradient(145deg, #0d121e, #0b1019);
+  --cs-card-fill: linear-gradient(145deg, #151c2b, #101521 85%);
+  --cs-edge: #283249;
+  --cs-glow: rgb(53 85 177 / 17%);
 }
 
 :root[data-theme="light"] {
@@ -30,14 +30,14 @@
 
 .cs-panel {
   border: 1px solid var(--cs-edge);
-  border-radius: 22px;
+  border-radius: 16px;
   background: var(--cs-panel-fill);
   box-shadow: inset 0 0 25px rgb(255 255 255 / 1%);
 }
 
 .cs-card {
   border: 1px solid var(--color-border);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--cs-card-fill);
   transition: border-color 250ms ease, box-shadow 250ms ease;
 }
@@ -51,30 +51,28 @@
 }
 
 .cs-sidebar {
-  top: 36px;
-  bottom: 36px;
-  left: 36px;
+  inset: var(--rail-gap) auto var(--rail-gap) var(--rail-gap);
 }
 
 .cs-topbar {
-  padding: 12px 12px 16px;
+  padding: 10px 12px 12px;
 }
 
 .cs-topbar > div {
-  padding: 12px;
+  padding: 9px;
   background: var(--cs-panel-fill);
   border: 1px solid var(--cs-edge);
-  border-radius: 20px;
+  border-radius: 16px;
 }
 
 .cs-topbar input,
 .cs-topbar a[href="/pricing"],
 .cs-topbar button {
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .cs-primary {
-  background: linear-gradient(105deg, #38569f, #4d75ff);
+  background: linear-gradient(105deg, #244bc8, #4367ed);
   transition: filter 220ms ease, translate 220ms ease;
 }
 
@@ -87,29 +85,24 @@
   translate: 0 0;
 }
 
-.cs-plan-card {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  min-height: 424px;
-  border-radius: 22px;
+.cs-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: var(--color-muted);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  transition: color 160ms, background-color 160ms, border-color 160ms;
 }
-
-.cs-plan-pro {
-  border-color: color-mix(in srgb, #4d75ff 25%, var(--color-border));
+.cs-icon-button:hover, .cs-icon-button[aria-busy="true"] {
+  color: var(--color-accent-2);
+  background: color-mix(in srgb, var(--color-accent-blue) 12%, transparent);
+  border-color: color-mix(in srgb, var(--color-accent-blue) 44%, transparent);
 }
-
-.cs-plan-pro::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(ellipse 115% 92% at 65% 120%, #294baf 12%, rgb(32 61 148 / 80%) 38%, transparent 80%);
-  animation: cs-ambient 12s ease-in-out infinite alternate;
-}
-
 .cs-account-banner {
   background: linear-gradient(105deg, var(--color-background) 22%, color-mix(in srgb, #39548f 65%, var(--color-background)));
 }
@@ -136,7 +129,7 @@
 }
 
 .cs-lock-preview {
-  height: min(720px, 78dvh);
+  height: clamp(360px, 65dvh, 580px);
   overflow: hidden;
   filter: blur(8px);
   opacity: 0.45;
@@ -157,23 +150,22 @@
 @media (min-width: 640px) {
   .cs-signal-row,
   .cs-signal-labels {
-    grid-template-columns: minmax(95px, 1fr) minmax(68px, 1.3fr) 60px 112px;
+    grid-template-columns: minmax(124px, 1.15fr) minmax(64px, 1fr) 83px 105px;
   }
 }
 
 @media (min-width: 1024px) {
-  .cs-app .app-main { padding-right: 36px; padding-bottom: 36px; }
+  .cs-app .app-main { padding-right: var(--rail-gap); padding-bottom: var(--rail-gap); }
   .cs-app .app-main > main { padding: 0; }
-  .cs-topbar { padding: 36px 0 20px; }
+  .cs-topbar { padding: var(--rail-gap) 0 16px; }
 }
 
 @media (min-width: 1280px) {
-  .cs-analysis-grid { grid-template-columns: minmax(0, 2.15fr) minmax(280px, 1fr); }
+  .cs-analysis-grid { grid-template-columns: minmax(0, 2.15fr) minmax(324px, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cs-app::before,
-  .cs-plan-pro::before { animation: none; }
+  .cs-app::before { animation: none; }
   .cs-primary:hover { translate: none; }
 }
 

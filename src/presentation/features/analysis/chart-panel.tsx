@@ -40,9 +40,6 @@ import { chartCandleUpdates } from "./chart-updates";
 import { chartTimeFormatters } from "./chart-time";
 import styles from "./chart-panel.module.css";
 
-function chartRenderScale(container: HTMLElement): number {
-  return Number(getComputedStyle(container).getPropertyValue("--chart-render-scale")) || 1;
-}
 
 /**
  * Draws a single text label centered inside a zone box on the chart pane.
@@ -106,7 +103,7 @@ class ZoneLabelPrimitive implements IPanePrimitive<Time> {
               const bottom = Math.max(yTop, yBottom);
               if (right - left < 4 || bottom - top < 4) return;
 
-              context.font = `italic 700 ${this._chart?.options().layout.fontSize ?? 11}px Inter, system-ui, sans-serif`;
+              context.font = `italic 700 ${this._chart?.options().layout.fontSize ?? 11}px system-ui, sans-serif`;
               context.textAlign = "center";
               context.textBaseline = "middle";
               const textW = context.measureText(this._text).width;
@@ -268,7 +265,7 @@ export function ChartPanel({
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
         textColor: CHART_THEME.dark.text,
-        fontSize: 11 * chartRenderScale(container),
+        fontSize: 12,
         attributionLogo: true,
       },
       grid: {
@@ -377,22 +374,7 @@ export function ChartPanel({
     };
     chart.timeScale().subscribeVisibleLogicalRangeChange(onVisibleRange);
 
-    // Only the canvas cancels the app's desktop zoom. Keep its density when
-    // crossing that breakpoint, without rebuilding the chart or its series.
-    const desktop = window.matchMedia("(min-width: 1024px)");
-    const onRenderScaleChange = () => {
-      const scale = chartRenderScale(container);
-      const range = chart.timeScale().getVisibleLogicalRange();
-      chart.applyOptions({
-        layout: { fontSize: 11 * scale },
-        timeScale: { barSpacing: (chart.options().timeScale.timeVisible ? 7 : 8) * scale },
-      });
-      if (range) chart.timeScale().setVisibleLogicalRange(range);
-    };
-    desktop.addEventListener("change", onRenderScaleChange);
-
     return () => {
-      desktop.removeEventListener("change", onRenderScaleChange);
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(onVisibleRange);
       chart.remove();
       chartRef.current = null;
@@ -445,7 +427,7 @@ export function ChartPanel({
     if (!chart || !candles || !container) return;
     chart.timeScale().applyOptions({
       timeVisible: timeframe !== "1D",
-      barSpacing: (timeframe === "1D" ? 8 : 7) * chartRenderScale(container),
+      barSpacing: (timeframe === "1D" ? 8 : 7),
       fixLeftEdge: history.reachedStart,
       fixRightEdge: false,
     });
@@ -678,7 +660,7 @@ export function ChartPanel({
   return (
     <div className="cs-card flex min-w-0 flex-col overflow-hidden">
       <div className={`flex flex-wrap items-center justify-between gap-3 px-4 ${dashboard ? "py-4" : "py-3.5"}`}>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5 [overflow-wrap:anywhere]">
           <CoinIcon symbol={symbol} size={dashboard ? 34 : 28} />
           <span className={`${dashboard ? "text-[17px]" : "text-[15px]"} font-bold`}>{symbol}</span>
           <span className={`${dashboard ? "text-[17px]" : "text-[15px]"} font-semibold tabular-nums`}>
@@ -689,7 +671,7 @@ export function ChartPanel({
             {change24h.toFixed(2)}%
           </span>
           {!dashboard && live && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-positive/30 bg-positive/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-positive">
+            <span className="inline-flex items-center gap-1 rounded-full border border-positive/30 bg-positive/10 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-positive">
               <span className="relative flex size-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
                 <span className="relative inline-flex size-1.5 rounded-full bg-positive" />
@@ -708,7 +690,7 @@ export function ChartPanel({
               onClick={onDownload}
               disabled={downloadBusy}
               title={t("chart.downloadTitle")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-3 px-3 py-1.5 text-[11.5px] font-semibold text-muted transition-colors hover:border-border-strong hover:text-foreground disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-3 px-3 min-h-10 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-border-strong hover:text-foreground disabled:opacity-60"
             >
               <Download className="size-3.5" />
               {downloadLabel}
@@ -725,9 +707,9 @@ export function ChartPanel({
                 type="button"
                 onClick={() => onTimeframeChange(tf)}
                 aria-pressed={timeframe === tf}
-                className={`rounded-md px-3 py-1.5 text-[11.5px] font-semibold transition-[background-color,color,transform,box-shadow] duration-200 active:scale-95 ${
+                className={`rounded-md px-3 min-h-10 py-1.5 text-xs font-semibold transition-[background-color,color,transform,box-shadow] duration-200 active:scale-95 ${
                   timeframe === tf
-                    ? "bg-accent-blue text-white shadow-[0_4px_14px_rgb(77_117_255_/_28%)]"
+                    ? "bg-accent text-white shadow-[0_4px_14px_rgb(77_117_255_/_28%)]"
                     : "text-muted-2 hover:text-foreground"
                 }`}
               >
@@ -740,20 +722,20 @@ export function ChartPanel({
         </div>
       </div>
 
-      <div className="relative h-[420px] w-full">
+      <div className="relative min-h-[clamp(310px,54svh,420px)] w-full flex-1">
         <div ref={containerRef} className={styles.canvas} />
         {truncationNotice && (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-[10px] font-medium text-muted-2 shadow-sm backdrop-blur">
+          <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs font-medium text-muted-2 shadow-sm backdrop-blur">
             {truncationNotice}
           </div>
         )}
         {history.loading && history.progress && history.progress.totalPages > 1 && (
-          <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-[10px] font-semibold text-muted shadow-sm backdrop-blur">
-            {t("chart.loadingHistory", {
+          <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs font-semibold text-muted shadow-sm backdrop-blur">
+            <progress className="block h-1.5 w-24 accent-accent-blue" max={history.progress.totalPages} value={history.progress.loadedPages} aria-label={t("chart.loadingHistory", {
               page: history.progress.loadedPages,
               total: history.progress.totalPages,
               candles: history.progress.candles.toLocaleString(locale === "id" ? "id-ID" : "en-US"),
-            })}
+            })} />
           </div>
         )}
       </div>

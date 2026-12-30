@@ -22,7 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <AppSidebar />
       <div className="app-main min-h-dvh">
         <AppTopBar onOpenMobileNav={() => setMobileNavOpen(true)} />
-        <main className="px-3 pb-24 sm:px-4 lg:pb-6">{children}</main>
+        <main className="px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-4 lg:pb-6">{children}</main>
       </div>
       <MobileNav open={mobileNavOpen} onOpenChange={setMobileNavOpen} />
     </div>

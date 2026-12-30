@@ -45,7 +45,7 @@ function fixture() {
         throw new Error(`Unexpected import ${name}`);
       },
     });
-    return exports.passwordResetThrottle as (email: string, action: "send" | "verify", now: number) => Promise<number>;
+    return exports.passwordResetThrottle as (email: string, action: "send" | "verify" | "change", now: number) => Promise<number>;
   }
   return { load, rows, locks: () => locks };
 }
@@ -78,4 +78,12 @@ test("recipient verification attempts cannot exceed five per five minutes even a
   assert.equal(await limit("account@example.invalid", "send", 1_000_000), 0);
   assert.equal(await limit("account@example.invalid", "verify", 1_000_000), 300);
   assert.equal(await limit("account@example.invalid", "verify", 1_300_000), 0);
+});
+
+test("password change limits persist across workers without using up email recovery attempts", async () => {
+  const f = fixture();
+  const attempts = await Promise.all(Array.from({ length: 6 }, () => f.load()("account@example.invalid", "change", 1_000_000)));
+  assert.deepEqual(attempts, [0, 0, 0, 0, 0, 300]);
+  assert.equal(await f.load()("account@example.invalid", "verify", 1_000_000), 0);
+  assert.equal(await f.load()("account@example.invalid", "change", 1_300_000), 0);
 });

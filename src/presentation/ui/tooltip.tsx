@@ -20,9 +20,8 @@ export function Tooltip({ content, children }: TooltipProps) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
-  const [coarse] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches,
-  );
+  const pinned = useRef(false);
+  const dismiss = useCallback(() => { pinned.current = false; setOpen(false); }, []);
 
   const place = useCallback(() => {
     const trigger = triggerRef.current;
@@ -32,6 +31,7 @@ export function Tooltip({ content, children }: TooltipProps) {
     const { width: tw, height: th } = tip.getBoundingClientRect();
     let top = t.top - th - 8;
     if (top < 8) top = t.bottom + 8;
+    if (window.innerHeight) top = Math.max(8, Math.min(window.innerHeight - th - 8, top));
     let left = t.left + t.width / 2 - tw / 2;
     left = Math.max(8, Math.min(window.innerWidth - tw - 8, left));
     setPos({ top, left });
@@ -55,24 +55,35 @@ export function Tooltip({ content, children }: TooltipProps) {
       const tip = tipRef.current;
       const trigger = triggerRef.current;
       if (tip && !tip.contains(e.target as Node) && trigger && !trigger.contains(e.target as Node)) {
-        setOpen(false);
+        dismiss();
       }
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismiss();
+    };
     document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, dismiss]);
 
   return (
     <span ref={triggerRef} className="relative inline-flex">
       <button
         type="button"
         aria-label={content}
-        className="inline-flex cursor-help items-center rounded-sm text-muted-2 transition-colors hover:text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/60"
-        onMouseEnter={coarse ? undefined : () => setOpen(true)}
-        onMouseLeave={coarse ? undefined : () => setOpen(false)}
-        onClick={coarse ? () => setOpen((v) => !v) : undefined}
+        aria-expanded={open}
+        className="-m-1.5 inline-flex size-8 cursor-help items-center justify-center rounded-lg text-muted hover:bg-accent-blue/10 hover:text-accent-2"
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => { if (!pinned.current) setOpen(false); }}
+        onClick={() => {
+          pinned.current = !pinned.current;
+          setOpen(pinned.current);
+        }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onBlur={dismiss}
       >
         {children}
       </button>
@@ -81,7 +92,7 @@ export function Tooltip({ content, children }: TooltipProps) {
         <div
           ref={tipRef}
           role="tooltip"
-          className={`pointer-events-none fixed z-50 max-w-[240px] whitespace-pre-line rounded-md border border-border-strong bg-[#101018] px-2.5 py-2 text-[11px] leading-snug text-white/85 shadow-xl ${
+          className={`fixed z-[70] max-h-[calc(100dvh-1rem)] max-w-[min(18rem,calc(100vw-1rem))] overflow-y-auto whitespace-pre-line rounded-xl border border-border-strong bg-surface px-3.5 py-3 text-[13px] font-medium leading-relaxed text-foreground shadow-xl ${
             pos ? "opacity-100" : "invisible opacity-0"
           }`}
           style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0 }}

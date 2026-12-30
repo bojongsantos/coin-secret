@@ -27,6 +27,7 @@ export function LockedOverlay({ feature, locked, children, className, overlayCla
       <div
         className={isLocked ? "pointer-events-none select-none blur-[7px]" : undefined}
         aria-hidden={isLocked || undefined}
+        inert={isLocked || undefined}
       >
         {children}
       </div>

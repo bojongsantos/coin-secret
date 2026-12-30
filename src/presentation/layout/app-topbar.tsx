@@ -68,6 +68,11 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
       }
     }
     function onShortcut(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setSuggestOpen(false);
+        if (menuRef.current?.contains(document.activeElement)) menuRef.current.querySelector("button")?.focus();
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         searchRef.current?.focus();
@@ -86,6 +91,10 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
 
   const suggestions = suggestOpen ? filterSearchableSymbols(catalog, query) : [];
   const activeIndex = suggestions.length > 0 ? Math.min(highlight, suggestions.length - 1) : -1;
+
+  useEffect(() => {
+    if (activeIndex >= 0) document.getElementById(`symbol-option-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, query]);
 
   function open(symbol: string) {
     setSuggestOpen(false);
@@ -115,7 +124,7 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
   return (
     <>
       <header className="cs-topbar sticky top-0 z-20 bg-background/80 backdrop-blur-md">
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
           <button
             type="button"
             onClick={onOpenMobileNav}
@@ -143,6 +152,8 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
                 aria-expanded={suggestions.length > 0}
                 aria-controls="topbar-symbol-suggestions"
                 aria-autocomplete="list"
+                aria-activedescendant={activeIndex >= 0 ? `symbol-option-${activeIndex}` : undefined}
+                onBlur={() => setSuggestOpen(false)}
                 autoComplete="off"
                 aria-label={t("search.submit")}
                 placeholder={t("search.placeholder")}
@@ -174,11 +185,11 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
                     else submit(event.currentTarget.value);
                   }
                 }}
-                className="h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-2 @max-[108px]:pl-2 text-[13px] text-foreground placeholder:text-muted-2 @max-[400px]:placeholder:text-transparent focus:border-accent-blue/60 focus:outline-none"
+                className="h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-2 @max-[108px]:pl-2 text-[13px] text-foreground placeholder:text-muted-2 @max-[480px]:placeholder:text-transparent focus:border-accent-blue/60 focus:outline-none"
               />
 
               {!query && (
-                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-10 flex items-center text-[13px] text-muted-2 @max-[108px]:left-2 @min-[400px]:hidden">
+                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-10 flex items-center text-[13px] text-muted-2 @max-[108px]:left-2 @min-[480px]:hidden">
                   {t("search.short")}
                 </span>
               )}
@@ -186,26 +197,23 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
                 <ul
                   id="topbar-symbol-suggestions"
                   role="listbox"
-                  className="absolute left-0 top-full z-30 mt-1.5 w-full max-sm:w-[calc(100vw-7rem)] overflow-hidden rounded-xl border border-border bg-surface shadow-2xl"
+                  className="absolute left-0 top-full z-30 mt-1.5 w-full max-sm:w-[calc(100vw-6rem)] max-h-[54dvh] overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-surface shadow-2xl"
                 >
                   {suggestions.map((symbol, index) => (
-                    <li key={symbol} role="option" aria-selected={index === activeIndex}>
+                    <li key={symbol} id={`symbol-option-${index}`} role="option" aria-selected={index === activeIndex}>
                       <button
                         type="button"
-                        // mousedown, not click: the input blurs first and the
-                        // list would close before a click could land.
-                        onMouseDown={(event) => {
-                          event.preventDefault();
-                          open(symbol);
-                        }}
+                        tabIndex={-1}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => open(symbol)}
                         onMouseEnter={() => setHighlight(index)}
                         className={`flex w-full items-center gap-2.5 border-b border-border px-3.5 py-2.5 text-left transition-colors last:border-b-0 ${
                           index === activeIndex ? "bg-accent-blue/10" : "hover:bg-surface-2"
                         }`}
                       >
                         <CoinIcon symbol={symbol} size={24} />
-                        <span className="text-[12.5px] font-bold">{symbol.replace(/USDT$/, "")}</span>
-                        <span className="text-[10.5px] text-muted-2">{symbol}</span>
+                        <span className="hidden break-all text-[13px] font-bold sm:inline">{symbol.replace(/USDT$/, "")}</span>
+                        <span className="min-w-0 break-all text-[13px] font-semibold sm:text-xs sm:text-muted">{symbol}</span>
                       </button>
                     </li>
                   ))}
@@ -219,7 +227,7 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
             >
               <Search className="size-4 shrink-0 text-muted-2 @min-[250px]:ml-4" />
               <span className="ml-2 @max-[250px]:sr-only">{t("search.locked")}</span>
-              <span className="ml-auto mr-3 hidden @min-[250px]:inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-blue/40 bg-accent-blue/10 px-2 py-0.5 text-[10px] font-bold text-accent-blue">
+              <span className="ml-auto mr-3 hidden @min-[250px]:inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-blue/40 bg-accent-blue/10 px-2 py-0.5 text-[11px] font-bold text-accent-blue">
                 <Lock className="size-3" />
                 {t("common.pro")}
               </span>
@@ -251,10 +259,10 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
                   {user.image ? <Image unoptimized src={user.image} width={32} height={32} alt="" className="size-full rounded-lg object-cover" /> : user.name.slice(0, 2)}
                 </span>
                 <span className="hidden text-left sm:block">
-                  <span className="block max-w-36 truncate text-[12.5px] font-bold leading-tight">
+                  <span className="block max-w-36 truncate text-[13px] font-bold leading-tight">
                     {user.name}
                   </span>
-                  <span className="block text-[10.5px] capitalize leading-tight text-muted-2">
+                  <span className="block text-[11px] capitalize leading-tight text-muted-2">
                     {user.plan.toLowerCase()}
                   </span>
                 </span>
@@ -263,14 +271,14 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
 
               {menuOpen && (
                 <div className="absolute right-0 top-full z-30 mt-2 w-60 rounded-2xl border border-border bg-surface-2 p-3 shadow-2xl">
-                  <p className="truncate text-[12.5px] font-semibold">{user.email}</p>
-                  <p className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-2">
+                  <p className="truncate text-[13px] font-semibold">{user.email}</p>
+                  <p className="mt-0.5 text-[11px] uppercase tracking-wide text-muted-2">
                     {user.role} · {user.plan}
                   </p>
                   <Link
                     href="/account"
                     onClick={() => setMenuOpen(false)}
-                    className="mt-3 flex items-center gap-2 rounded-lg px-2 py-2 text-[12.5px] font-semibold text-muted hover:bg-surface-3 hover:text-foreground"
+                    className="mt-3 flex items-center gap-2 rounded-lg px-2 py-2 text-[13px] font-semibold text-muted hover:bg-surface-3 hover:text-foreground"
                   >
                     <Settings className="size-4" />
                     {t("account.settings")}
@@ -279,7 +287,7 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
                     <Link
                       href="/admin"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 rounded-lg px-2 py-2 text-[12.5px] font-semibold text-muted hover:bg-surface-3 hover:text-foreground"
+                      className="flex items-center gap-2 rounded-lg px-2 py-2 text-[13px] font-semibold text-muted hover:bg-surface-3 hover:text-foreground"
                     >
                       {t("account.adminPanel")}
                     </Link>
@@ -294,7 +302,7 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
                       router.push("/");
                       router.refresh();
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[12.5px] font-semibold text-negative hover:bg-negative/10"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[13px] font-semibold text-negative hover:bg-negative/10"
                   >
                     <LogOut className="size-4" />
                     {t("account.signOut")}
@@ -303,20 +311,20 @@ export function AppTopBar({ onOpenMobileNav }: { onOpenMobileNav?: () => void })
               )}
             </div>
           ) : (
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
               <Link
                 href="/login"
-                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-[12.5px] font-bold transition-colors hover:border-border-strong"
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-[13px] font-bold transition-colors hover:border-border-strong"
               >
                 <LogIn className="size-4" />
-                <span className="hidden sm:inline">{t("account.signIn")}</span>
+                <span className="max-sm:sr-only">{t("account.signIn")}</span>
               </Link>
               <Link
                 href="/register"
-                className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-gradient-to-r from-accent-blue to-accent px-3 text-[12.5px] font-bold text-white transition-opacity hover:opacity-90"
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-gradient-to-r from-accent-blue to-accent px-3 text-[13px] font-bold text-white transition-opacity hover:opacity-90"
               >
                 <UserPlus className="size-4" />
-                <span className="hidden sm:inline">{t("account.signUp")}</span>
+                <span className="max-sm:sr-only">{t("account.signUp")}</span>
               </Link>
             </div>
           )}

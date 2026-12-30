@@ -1,37 +1,17 @@
 "use client";
 
-import { PeriodOptions, billingNote } from "@/presentation/features/pricing/period-options";
-import { PublicLinks } from "@/presentation/features/legal/public-links";
-
 import Link from "next/link";
-import Image from "next/image";
 import { useState } from "react";
-import {
-  Check,
-  Mail,
-  Send,
-} from "lucide-react";
-import { PLAN_CAPABILITIES } from "@/core/domain/access/plan-catalog";
-import {
-  type BillingQuote,
-  formatMoney,
-  type BillingPeriod,
-} from "@/core/domain/billing/plans";
-import { BrandLockup } from "@/presentation/ui/brand-logo";
+import { ArrowDown, ArrowRight, ArrowUpRight, ChartCandlestick, LayoutDashboard, Mail, Newspaper, Send } from "lucide-react";
+import { PublicLinks } from "@/presentation/features/legal/public-links";
+import { PlanChooser, freeActionClass, proActionClass } from "@/presentation/features/pricing/period-options";
+import { type BillingPeriod, type BillingQuote, formatMoney } from "@/core/domain/billing/plans";
 import { useT, type Translate } from "@/presentation/hooks/use-translate";
+import { BrandLockup } from "@/presentation/ui/brand-logo";
+import { LanguageToggle } from "@/presentation/ui/language-toggle";
 import { Reveal } from "@/presentation/ui/reveal";
-import { domainMessageKey, type MessageKey } from "@/shared/i18n/messages";
+import { SetupPreview } from "./setup-preview";
 import styles from "./landing-page.module.css";
-
-/**
- * The public front door.
- *
- * Committed to the dark palette rather than following the reader's theme: it
- * is a designed marketing surface with its own light, and the deep field the
- * hero glow sits on has no light-theme equivalent that would still be the same
- * picture. Everything past Launch App is the app, and the app follows the
- * theme as before.
- */
 
 /** X, formerly Twitter — lucide has no mark for it. */
 function XMark({ className }: { className?: string }) {
@@ -59,12 +39,10 @@ const SOCIALS = [
   { id: "email", href: "mailto:admin.coinsecret@gmail.com", Icon: Mail, label: "Email" },
 ] as const;
 
-/** The four things the product is, or will be. */
 const FEATURES = [
-  { id: "signals", icon: "/icons/landing/signals.png", live: true },
-  { id: "alpha", icon: "/icons/landing/alpha-report.png", live: false },
-  { id: "unlock", icon: "/icons/landing/token-unlock.png", live: false },
-  { id: "news", icon: "/icons/landing/news.png", live: true },
+  { href: "/dashboard", Icon: LayoutDashboard, title: "nav.dashboard", body: "landing.dashboardBody" },
+  { href: "/signals", Icon: ChartCandlestick, title: "nav.signals", body: "landing.feature.signalsBody" },
+  { href: "/news", Icon: Newspaper, title: "nav.news", body: "landing.feature.newsBody" },
 ] as const;
 
 function Socials({ className = "" }: { className?: string }) {
@@ -77,7 +55,7 @@ function Socials({ className = "" }: { className?: string }) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={label}
-          className="inline-flex size-9 items-center justify-center rounded-lg text-white/45 transition-colors hover:bg-white/5 hover:text-white"
+          className="inline-flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-white/5 hover:text-white"
         >
           <Icon className="size-[18px]" />
         </a>
@@ -86,24 +64,9 @@ function Socials({ className = "" }: { className?: string }) {
   );
 }
 
-/**
- * The first screen: the bar plus this, and nothing else.
- *
- * It used to ask for `86vh`, which on a 960px-tall window left the next
- * section poking 76px above the fold — read as the hero being cut off rather
- * than as a section boundary. Measuring against the bar's own token instead of
- * guessing a percentage is what keeps the two adding up to exactly one screen.
- *
- * `dvh` rather than `vh` so a phone's collapsing URL bar takes the hero with
- * it, instead of leaving its foot below the bottom edge.
- */
 function Hero({ t }: { t: Translate }) {
   return (
-    <section className="relative flex min-h-[calc(100dvh-var(--landing-bar))] flex-col overflow-hidden">
-      <div
-        aria-hidden="true"
-        className={`${styles.heroBackground} pointer-events-none absolute inset-0`}
-      />
+    <section className="relative flex min-h-[calc(100dvh-var(--landing-bar))] flex-col justify-center overflow-hidden">
       <video
         aria-hidden="true"
         className={`${styles.heroVideo} pointer-events-none absolute inset-0 size-full object-cover`}
@@ -120,216 +83,117 @@ function Hero({ t }: { t: Translate }) {
           media="(prefers-reduced-motion: no-preference)"
         />
       </video>
-      {/* Keep the headline readable through every frame of the supplied
-          background while preserving its blue-violet depth. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(5,7,13,0.48)_0%,rgba(5,7,13,0.2)_42%,rgba(5,7,13,0.72)_100%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_72%_65%_at_50%_44%,transparent_22%,rgba(5,7,13,0.2)_62%,rgba(5,7,13,0.68)_100%)]"
-      />
-      <div aria-hidden="true" className={styles.heroGlow} />
-
-      <Reveal
-        stagger
-        className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-5 pb-28 pt-16 text-center"
-      >
-        <h1 className="cs-heading-gradient text-balance text-[40px] font-bold leading-[1.16] tracking-[-0.03em] sm:text-[56px] lg:text-[68px]">
-          {t("landing.heroA")}
-          <br />
-          <span>{t("landing.heroB")}</span>
-        </h1>
-        <p className="mt-6 max-w-2xl text-pretty text-[14.5px] leading-relaxed text-white/55 sm:text-[16px]">
-          {t("landing.subhead")}
-        </p>
-        <Link
-          href="/dashboard"
-          className={`${styles.launchButton} mt-9 inline-flex h-12 items-center rounded-full text-[15px] font-bold text-white transition-transform hover:-translate-y-0.5 active:translate-y-0`}
-        >
-          <span className={styles.launchButtonInner}>
-            <span>{t("landing.launchApp")}</span>
-          </span>
-        </Link>
-      </Reveal>
+      <div aria-hidden className={styles.heroLight} />
+      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-9 sm:max-w-2xl sm:px-8 sm:py-14 lg:max-w-7xl lg:grid-cols-[1fr_1.13fr] lg:gap-12 lg:px-10">
+        <Reveal stagger className="min-w-0 text-center lg:text-left">
+          <h1 className="text-[clamp(2rem,9.7vw,3.5rem)] leading-[1.06] font-bold tracking-[-0.055em] lg:text-[clamp(3rem,4.8vw,4.25rem)]">
+            {t("landing.heroA")}
+            <br />
+            <span className={styles.highlight}>{t("landing.heroB")}</span>
+          </h1>
+          <p className="mx-auto mt-4 max-w-[29rem] text-pretty text-[15px] leading-relaxed text-slate-300 sm:mt-5 sm:text-lg lg:mx-0">
+            {t("landing.subhead")}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:mt-8 sm:gap-4 lg:justify-start">
+            <Link href="/dashboard" className={`${styles.launch} group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold sm:px-6 sm:text-base`}>
+              {t("landing.launchApp")}
+              <ArrowRight aria-hidden className="size-4 transition-transform motion-safe:group-hover:translate-x-1" />
+            </Link>
+            <a href="#about" className="group inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-200 transition-colors hover:text-white sm:text-base">
+              {t("landing.howItWorks")}
+              <ArrowDown aria-hidden className="size-4 transition-transform motion-safe:group-hover:translate-y-1" />
+            </a>
+          </div>
+        </Reveal>
+        <Reveal step={2}>
+          <SetupPreview />
+        </Reveal>
+      </div>
     </section>
   );
 }
 
 function About({ t }: { t: Translate }) {
   return (
-    <section id="about" className={`${styles.about} scroll-mt-20 py-20 sm:py-32`}>
-      <div className="relative mx-auto max-w-[1104px] px-5 sm:px-8">
-        <Reveal stagger>
-          <h2 className="text-center text-[30px] font-bold tracking-tight sm:text-[34px]">
-            {t("landing.nav.about")}
-          </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-center text-[14px] leading-relaxed text-white/55 sm:text-[15px]">
-            {t("landing.aboutBody")}
-          </p>
-        </Reveal>
-
-        <Reveal stagger className="mt-10 grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
-          {FEATURES.map(({ id, icon, live }) => (
-            <div
-              key={id}
-              className={`${styles.featureCard} cs-card min-h-[220px] p-6 sm:p-7`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-2.5">
-                  <Image src={icon} alt="" width={22} height={22} className="size-[22px] object-contain" />
-                  <h3 className="text-[17px] font-semibold">
-                    {t(`landing.feature.${id}` as MessageKey)}
-                  </h3>
-                </span>
-                <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                    live ? "border border-accent-blue/40 bg-accent-blue/15 text-accent-blue" : "border border-white/15 bg-white/10 text-white/55"
-                  }`}
-                >
-                  {t(live ? "landing.live" : "nav.comingSoon")}
-                </span>
-              </div>
-              <p className="mt-4 text-[14px] leading-relaxed text-white/55 sm:text-[14.5px]">
-                {t(`landing.feature.${id}Body` as MessageKey)}
-              </p>
+    <section id="about" className="mx-auto max-w-7xl scroll-mt-6 px-4 pt-14 sm:px-8 sm:pt-20 lg:px-10">
+      <h2 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">{t("landing.howItWorks")}</h2>
+      <Reveal stagger className="mt-6 grid gap-3 md:grid-cols-3">
+        {FEATURES.map(({ href, Icon, title, body }) => (
+          <Link
+            key={href}
+            href={href}
+            className="group rounded-2xl border border-border bg-surface p-5 transition-colors hover:border-accent-blue/60 hover:bg-surface-2 sm:p-6"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="grid size-10 place-items-center rounded-xl bg-accent-blue/15 text-accent-2">
+                <Icon className="size-5" aria-hidden />
+              </span>
+              <ArrowUpRight className="size-5 text-muted transition-all group-hover:text-white motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" aria-hidden />
             </div>
-          ))}
-        </Reveal>
-      </div>
+            <h3 className="mt-4 text-lg font-bold">{t(title)}</h3>
+            <p className="mt-2 text-pretty text-sm leading-relaxed text-muted">{t(body)}</p>
+          </Link>
+        ))}
+      </Reveal>
     </section>
   );
 }
 
-function Pricing({
-  t,
-  quotes,
-}: {
-  t: Translate;
-  quotes: Record<BillingPeriod, BillingQuote | null>;
-}) {
+function Pricing({ t, quotes }: { t: Translate; quotes: Record<BillingPeriod, BillingQuote | null> }) {
   const [period, setPeriod] = useState<BillingPeriod>("annual");
   const quote = quotes[period];
 
-  const rows = PLAN_CAPABILITIES.map((capability) => {
-    const key = domainMessageKey("capability", capability.id);
-    const mark = (value: string | true) =>
-      value === true
-        ? null
-        : domainMessageKey("capability", value === "Terbatas" ? "limited" : "full");
-    return {
-      id: capability.id,
-      name: key ? t(key) : capability.label,
-      free: mark(capability.free),
-      pro: mark(capability.pro),
-    };
-  });
-
   return (
-    <section id="pricing" className={`${styles.pricing} scroll-mt-20 py-20 sm:py-32`}>
-      <div className="relative mx-auto max-w-[1060px] px-5 sm:px-8">
-        <Reveal stagger>
-          <h2 className="cs-heading-gradient text-balance text-center text-[32px] font-bold leading-tight tracking-tight sm:text-[42px]">
-            {t("landing.heroA")}
-            <br />
-            <span>{t("landing.heroB")}</span>
-          </h2>
-          <p className="mx-auto mt-4 max-w-xl text-center text-[14px] leading-relaxed text-white/55 sm:text-[15px]">
-            {t("landing.subhead")}
-          </p>
-        </Reveal>
-
-        <PeriodOptions period={period} quotes={quotes} onSelect={setPeriod} />
-
-        <Reveal stagger className="mt-10 grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
-          {(
-            [
-              {
-                id: "free",
-                name: t("common.free"),
-                price: formatMoney(0),
-                blurb: t("pricing.freeBlurb"),
-                action: t("pricing.startFree"),
-                href: "/register",
-                featured: false,
-              },
-              {
-                id: "pro",
-                name: t("common.pro"),
-                price: quote ? formatMoney(quote.perMonth) : "—",
-                blurb: t("pricing.proBlurb"),
-                action: quote
-                  ? t("landing.getPro", { price: formatMoney(quote.perMonth) })
-                  : t("pricing.unavailable"),
-                href: "/pricing?period=" + period,
-                featured: true,
-              },
-            ] as const
-          ).map((card) => (
-            <div
-              key={card.id}
-              className={`cs-card cs-plan-card flex flex-col p-5 ${
-                card.featured ? "cs-plan-pro" : ""
-              }`}
-            >
-              <p className="text-[14px] font-semibold text-white/60">{card.name}</p>
-              <p className="mt-2 flex flex-wrap items-baseline">
-                <span className="text-[clamp(26px,4vw,42px)] font-bold leading-none tracking-tight">{card.price}</span>
-                {card.featured && <span className="text-[13.5px] font-medium text-white/50">{t("pricing.perMonth")}</span>}
-              </p>
-              {card.featured && <p className="mt-2 text-xs text-white/70">{billingNote(t, period, quote)}</p>}
-              <p className="mt-3 text-[13.5px] leading-relaxed text-white/55">{card.blurb}</p>
-
-              <p className="mt-10 text-[13px] font-semibold">{t("pricing.included")}</p>
-              <ul className="mt-3 flex-1 space-y-2">
-                {rows.map((row) => {
-                  const value = card.id === "pro" ? row.pro : row.free;
-                  return (
-                    <li
-                      key={row.id}
-                      className="flex items-start gap-2 text-[13px] leading-snug text-white/55"
-                    >
-                      <Check className="mt-0.5 size-3.5 shrink-0 text-white/35" aria-hidden />
-                      <span>
-                        {row.name}
-                        {value && (
-                          <span className="ml-1 font-semibold text-white/85">({t(value)})</span>
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              <Link
-                href={card.href}
-                className={`mt-7 block rounded-xl px-4 py-2.5 text-center text-[14px] font-bold transition-opacity hover:opacity-90 ${
-                  card.featured
-                    ? "bg-gradient-to-r from-accent-blue to-accent text-white"
-                    : "border border-white/15 text-white"
-                }`}
-              >
-                {card.action}
-              </Link>
-            </div>
-          ))}
-        </Reveal>
-      </div>
+    <section id="pricing" className="mx-auto max-w-7xl scroll-mt-6 px-4 py-14 sm:px-8 sm:py-20 lg:px-10">
+      <h2 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">{t("pricing.title")}</h2>
+      <p className="mt-2 text-pretty text-sm leading-relaxed text-muted">{t("pricing.subhead")}</p>
+      <PlanChooser
+        period={period}
+        quotes={quotes}
+        onSelect={setPeriod}
+        freeAction={<Link href="/register" className={freeActionClass}>{t("pricing.startFree")}</Link>}
+        proAction={
+          quote ? (
+            <Link href={"/pricing?period=" + period} className={proActionClass}>
+              {t("landing.getPro", { price: formatMoney(quote.perMonth) })} <ArrowRight aria-hidden className="size-4 shrink-0" />
+            </Link>
+          ) : <Link href="/support" className={freeActionClass}>{t("pricing.support")}</Link>
+        }
+      />
+      <Link href={`/pricing?period=${period}#comparison`} className="mx-auto mt-4 flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-accent-2 hover:text-white">
+        {t("pricing.comparison")} <ArrowRight className="size-4" aria-hidden />
+      </Link>
     </section>
+  );
+}
+
+function Navigation({ t }: { t: Translate }) {
+  return (
+    <nav className="flex items-center justify-center gap-6 text-sm font-semibold text-muted" aria-label={t("nav.primary")}>
+      <a href="#about" className="transition-colors hover:text-white">{t("landing.nav.features")}</a>
+      <Link href="/news" className="transition-colors hover:text-white">{t("nav.news")}</Link>
+      <a href="#pricing" className="transition-colors hover:text-white">{t("nav.pricing")}</a>
+    </nav>
   );
 }
 
 export function LandingPage({ quotes }: { quotes: Record<BillingPeriod, BillingQuote | null> }) {
   const { t } = useT();
-
   return (
-    <div className={`${styles.landing} min-h-dvh bg-black text-white`}>
-      {/* The design's bar is the wordmark alone, centred. */}
-      <header className="flex h-(--landing-bar) items-center justify-center border-b border-white/[0.07]">
-        <Link href="/" aria-label={t("landing.home")}>
-          <BrandLockup height={27} tone="dark" />
-        </Link>
+    <div className={`${styles.landing} min-h-dvh bg-background text-foreground`}>
+      <header className="flex h-(--landing-bar) items-center border-b border-white/[0.08]">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-8 lg:px-10">
+          <Link href="/" aria-label={t("landing.home")}>
+            <BrandLockup height={19} tone="dark" />
+          </Link>
+          <div className="hidden sm:block"><Navigation t={t} /></div>
+          <div className="flex items-center gap-2 sm:gap-4">
+            <LanguageToggle />
+            <Link href="/login" className="inline-flex min-h-10 items-center justify-center rounded-xl px-1.5 text-sm font-bold transition-colors hover:text-accent-2">
+              {t("account.signIn")}
+            </Link>
+          </div>
+        </div>
       </header>
 
       <main>
@@ -338,28 +202,14 @@ export function LandingPage({ quotes }: { quotes: Record<BillingPeriod, BillingQ
         <Pricing t={t} quotes={quotes} />
       </main>
 
-      <footer className="border-t border-white/[0.07] bg-gradient-to-br from-[#181818] to-black">
-        <div className="mx-auto flex max-w-5xl flex-col items-center gap-5 px-5 py-8 sm:flex-row sm:justify-between">
-          <BrandLockup height={20} tone="dark" />
-          <nav
-            className="flex items-center gap-7 text-[13.5px] text-white/55"
-            aria-label={t("nav.primary")}
-          >
-            <a href="#about" className="transition-colors hover:text-white">
-              {t("landing.nav.about")}
-            </a>
-            <a href="#about" className="transition-colors hover:text-white">
-              {t("landing.nav.features")}
-            </a>
-            <a href="#pricing" className="transition-colors hover:text-white">
-              {t("nav.pricing")}
-            </a>
-            <Link href="/news" className="transition-colors hover:text-white">{t("nav.news")}</Link>
-          </nav>
+      <footer className="border-t border-border bg-surface">
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-4 px-4 pt-8 md:flex-row md:justify-between lg:px-10">
+          <BrandLockup height={19} tone="dark" />
+          <Navigation t={t} />
           <Socials />
         </div>
         <PublicLinks />
-        <p className="border-t border-white/[0.06] py-5 text-center text-[12.5px] text-white/35">
+        <p className="border-t border-border py-4 text-center text-[13px] text-muted">
           {t("landing.copyright", { year: new Date().getFullYear() })}
         </p>
       </footer>

@@ -35,7 +35,7 @@ export function TopSetupsStrip({
 
   return (
     <section>
-      <h2 className="flex items-center gap-2.5 text-[22px] font-bold tracking-tight sm:text-[24px]">
+      <h2 className="flex items-center gap-2.5 text-xl font-bold tracking-tight sm:text-[22px]">
         <CandlestickChart className="size-6 text-accent-blue" />
         {t("dashboard.topSetups")}
       </h2>
@@ -76,16 +76,16 @@ export function TopSetupsStrip({
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-bold leading-tight">
                     <span className="[overflow-wrap:anywhere]">{hit.base}</span>
-                    <span className="text-[10px] font-medium text-muted">{hit.timeframe}</span>
+                    <span className="text-[11px] font-medium text-muted">{hit.timeframe}</span>
                   </span>
-                  <span className="mt-1.5 block text-[11px] tabular-nums text-muted [overflow-wrap:anywhere]">
+                  <span className="mt-1.5 block text-xs tabular-nums text-muted [overflow-wrap:anywhere]">
                     {t("plan.entry")}{" "}
                     ${formatPrice(hit.entry, priceDecimals(hit.entry))}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1.5">
                   <span
-                    className={`rounded px-1.5 py-px text-[9px] font-bold uppercase leading-[14px] ${
+                    className={`rounded px-1.5 py-px text-[11px] font-bold uppercase leading-[14px] ${
                       up
                         ? "bg-positive/15 text-positive"
                         : "bg-negative/15 text-negative"
@@ -93,7 +93,7 @@ export function TopSetupsStrip({
                   >
                     {t(up ? "direction.long" : "direction.short")}
                   </span>
-                  <span className="text-[15px] font-bold tabular-nums text-positive">
+                  <span className="text-[15px] font-bold tabular-nums text-foreground">
                     {Math.round(hit.confidence)}%
                   </span>
                 </span>

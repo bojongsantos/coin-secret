@@ -40,7 +40,7 @@ export function isList(value: unknown, key: string): boolean {
   return Array.isArray(payload[key]) && Number.isInteger(payload.page) && typeof payload.hasMore === "boolean";
 }
 export function AdminFeedback({ loading, error, retry }: { loading: boolean; error: string | null; retry: () => void }) {
-  return <div aria-live="polite">{loading && <p className="mt-4 text-sm text-muted">Loading…</p>}{error && <div role="alert" className="mt-4 rounded-lg border border-negative/30 p-3 text-sm text-negative">{error}<button type="button" onClick={retry} className="ml-3 underline">Retry</button></div>}</div>;
+  return <div aria-live="polite">{loading && <span role="status" aria-label="Loading" className="mt-4 inline-block size-5 animate-spin rounded-full border-2 border-accent-blue border-r-transparent" />}{error && <div role="alert" className="mt-4 rounded-lg border border-negative/30 p-3 text-sm text-negative">{error}<button type="button" onClick={retry} className="ml-3 underline">Retry</button></div>}</div>;
 }
 export function AdminPagination({ page, hasMore, disabled, change }: { page: number; hasMore: boolean; disabled: boolean; change: (page: number) => void }) {
   return <nav aria-label="Pagination" className="mt-4 flex items-center gap-4 text-sm"><button disabled={disabled || page <= 1} onClick={() => change(page - 1)} className="disabled:opacity-40">Previous</button><span>Page {page}</span><button disabled={disabled || !hasMore} onClick={() => change(page + 1)} className="disabled:opacity-40">Next</button></nav>;

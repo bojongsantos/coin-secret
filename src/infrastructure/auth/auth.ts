@@ -1,7 +1,7 @@
 import "server-only";
 
 import { betterAuth } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { emailOTP } from "better-auth/plugins";
 import { prisma } from "@/infrastructure/database/prisma";
@@ -13,6 +13,7 @@ import { initializeRegistrationTrial } from "@/infrastructure/auth/registration-
 import { registrationEmailIssue } from "@/infrastructure/auth/registration-email";
 import { googleProvider } from "@/infrastructure/auth/google-config";
 import { sessionLimits } from "@/core/domain/identity/session-policy";
+import { passwordChangeIssue, passwordLength, profileName } from "@/core/domain/identity/profile";
 import { z } from "zod";
 
 const appUrl = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
@@ -54,6 +55,24 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path.startsWith("/reset-password/")) throw new APIError("NOT_FOUND", { message: "Not found." });
+      if (ctx.path === "/update-user") {
+        // Images must go through the size and content checks at /api/me/avatar.
+        const name = profileName(ctx.body?.name);
+        if (!name || Object.keys(ctx.body).some(key => key !== "name")) {
+          throw new APIError("BAD_REQUEST", { code: "INVALID_PROFILE", message: "Invalid profile." });
+        }
+        ctx.body.name = name;
+      }
+      if (ctx.path === "/change-password") {
+        const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
+        if (!session?.user.emailVerified) throw new APIError("UNAUTHORIZED", { message: "Sign in again." });
+        const issue = passwordChangeIssue(ctx.body?.currentPassword, ctx.body?.newPassword);
+        if (issue) throw new APIError("BAD_REQUEST", { code: issue, message: "Invalid password change." });
+        const wait = await passwordResetThrottle(session.user.email, "change");
+        if (wait) throw new APIError("TOO_MANY_REQUESTS", { message: "Try again later." }, { "Retry-After": String(wait) });
+        // Better Auth verifies the current credential, then rotates the session.
+        ctx.body.revokeOtherSessions = true;
+      }
       if (ctx.path === "/sign-up/email") {
         const email = typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
         if (email.length > 254 || !z.email().safeParse(email).success) throw new APIError("BAD_REQUEST", { message: "Invalid email address." });
@@ -82,8 +101,8 @@ export const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 10,
-    maxPasswordLength: 128,
+    minPasswordLength: passwordLength.min,
+    maxPasswordLength: passwordLength.max,
     requireEmailVerification: true,
     autoSignIn: false,
     revokeSessionsOnPasswordReset: true,
@@ -161,6 +180,8 @@ export const auth = betterAuth({
     customRules: {
       "/sign-in/email": { window: 60, max: 60 },
       "/sign-up/email": { window: 60 * 10, max: 5 },
+      "/update-user": { window: 60, max: 10 },
+      "/change-password": { window: 60 * 5, max: 10 },
       "/email-otp/request-password-reset": { window: 60 * 10, max: 3 },
       "/email-otp/send-verification-otp": { window: 60 * 10, max: 3 },
       "/email-otp/reset-password": { window: 60 * 5, max: 5 },

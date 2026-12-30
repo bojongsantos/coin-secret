@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useT } from "@/presentation/hooks/use-translate";
@@ -41,7 +42,7 @@ export function SignalHistory({ missedOnly }: { missedOnly: boolean }) {
     dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta",
   });
   const changePage = (next: number) => { setResult(null); setPage(next); };
-  if (!result) return <p className="py-6 text-center text-sm text-muted" role="status">{t("common.loading")}</p>;
+  if (!result) return <div className="flex justify-center py-8 text-muted" role="status"><Loader2 aria-hidden className="size-5 animate-spin" /><span className="sr-only">{t("common.loading")}</span></div>;
   if (result === "error") return (
     <p role="alert" className="py-6 text-center text-sm text-muted">
       {t("signals.archive.error")} <button className="text-accent-blue" onClick={() => { setResult(null); setAttempt(attempt + 1); }}>{t("common.retry")}</button>

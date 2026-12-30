@@ -27,5 +27,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url: `https://coinsecret.io${route.path}`,
     changeFrequency: route.changeFrequency,
     priority: route.priority,
-  })), ...articles.map((article) => ({ url: `https://coinsecret.io/news/${article.slug}`, lastModified: article.updatedAt, priority: 0.7 }))];
+  })), ...articles.map((article) => {
+    // Only submit our own uploaded images. Third-party HTTPS covers can
+    // contain signed query strings and are discoverable via the article.
+    const upload = /^(?:https:\/\/coinsecret\.io)?(\/api\/news\/images\/[a-f0-9-]{36})$/i.exec(article.coverUrl);
+    return {
+      url: `https://coinsecret.io/news/${article.slug}`,
+      lastModified: article.updatedAt,
+      priority: 0.7,
+      ...(upload ? { images: [`https://coinsecret.io${upload[1]}`] } : {}),
+    };
+  })];
 }

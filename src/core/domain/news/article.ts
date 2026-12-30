@@ -31,6 +31,7 @@ export interface Article extends ArticleFields {
   readonly updatedAt: string;
   readonly createdAt: string;
 }
+export type ArticlePreview = Pick<Article, "slug" | "title" | "summary" | "publishedAt" | "authorName" | "coverUrl" | "coverAlt" | "category">;
 export const articleQuery = z.object({
   page: z.coerce.number().int().min(1).max(10000).default(1),
   q: z.string().trim().max(80).default(""),

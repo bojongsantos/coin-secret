@@ -103,7 +103,7 @@ export function NewsEditor({ id }: { id?: string }) {
   function leave(event: React.MouseEvent<HTMLAnchorElement>) {
     if (dirty && !window.confirm("Leave without saving your changes?")) event.preventDefault();
   }
-  if (loading) return <div className="flex items-center gap-3 p-8 text-sm text-muted"><LoaderCircle className="size-4 animate-spin" />Loading article…</div>;
+  if (loading) return <div role="status" className="flex justify-center p-8 text-muted"><LoaderCircle aria-hidden className="size-5 animate-spin" /><span className="sr-only">Loading article…</span></div>;
   if (id && !article) return <div className="p-8"><p role="alert" className="text-negative">{error || "Article unavailable."}</p><Link href="/admin/news" className="mt-4 inline-block text-accent-2">Back to articles</Link></div>;
   const previewArticle = { ...fields, authorName: article?.authorName || "CoinSecret editorial", publishedAt: article?.publishedAt ?? null };
   return <section className="mx-auto max-w-5xl p-4 sm:p-6">

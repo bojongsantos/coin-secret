@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/infrastructure/database/prisma";
 
 /** Durable limits survive restarts and apply across IP addresses and app workers. */
-export async function passwordResetThrottle(email: string, action: "send" | "verify", now = Date.now()): Promise<number> {
+export async function passwordResetThrottle(email: string, action: "send" | "verify" | "change", now = Date.now()): Promise<number> {
   const key = `password-reset:${action}:${createHash("sha256").update(email.trim().toLowerCase()).digest("hex")}`;
   const windowMs = action === "send" ? 10 * 60_000 : 5 * 60_000;
   const maximum = action === "send" ? 3 : 5;

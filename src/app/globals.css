@@ -2,26 +2,27 @@
 @import "../presentation/ui/design-surfaces.css";
 
 @theme {
-  --color-background: #000000;
-  --color-surface: #101010;
-  --color-surface-2: #0b0b0d;
-  --color-surface-3: #252525;
-  --color-border: #222226;
-  --color-border-strong: #414149;
-  --color-foreground: #f2f2f7;
-  --color-muted: #9a9aab;
-  --color-muted-2: #66667a;
-  --color-accent: #4d75ff;
-  --color-accent-2: #94adff;
-  --color-accent-blue: #4d75ff;
-  --color-positive: #22c55e;
-  --color-positive-2: #15803d;
-  --color-negative: #f43f5e;
-  --color-warning: #f59e0b;
+  --color-background: #070a11;
+  --color-surface: #101520;
+  --color-surface-2: #0c101a;
+  --color-surface-3: #1d2639;
+  --color-border: #252f43;
+  --color-border-strong: #42516e;
+  --color-foreground: #f3f6ff;
+  --color-muted: #adb9d0;
+  --color-muted-2: #92a1bc;
+  --color-accent: #365de1;
+  --color-accent-2: #9bb8ff;
+  --color-accent-blue: #527cff;
+  --color-positive: #34d6a2;
+  --color-positive-2: #10916e;
+  --color-negative: #ff697e;
+  --color-warning: #ffc25b;
+  --radius-lg: 0.625rem;
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: var(--coin-body), system-ui, sans-serif;
+  --font-display: var(--coin-display), var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   /* The landing bar's height. The hero below it is sized as the viewport minus
      this, so the two together fill exactly one screen; keeping the number in
@@ -51,13 +52,13 @@
   --color-border-strong: #c9c9d6;
   --color-foreground: #14141c;
   --color-muted: #55555f;
-  --color-muted-2: #7b7b88;
-  --color-accent: #6d47ff;
-  --color-accent-2: #6425d4;
+  --color-muted-2: #616477;
+  --color-accent: #2b52ce;
+  --color-accent-2: #2445aa;
   --color-accent-blue: #2f56d8;
-  --color-positive: #12864a;
+  --color-positive: #097442;
   --color-positive-2: #0d6b3a;
-  --color-negative: #d01543;
+  --color-negative: #b81941;
   --color-warning: #9a5b06;
 }
 
@@ -81,6 +82,22 @@ body {
   color: var(--color-foreground);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+@layer base {
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.025em; }
+  button:enabled, summary { cursor: pointer; }
+  button:disabled { cursor: default; }
+  button, a { touch-action: manipulation; }
+  :where(button, a) > svg { flex-shrink: 0; }
+  :where(button, a):active > svg.lucide { scale: 0.95; }
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button, a) > svg.lucide { transition: scale 160ms ease; }
+  }
+}
+
+@media (pointer: coarse) and (width < 1024px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea { font-size: 1rem; }
 }
 
 ::selection {
@@ -158,15 +175,15 @@ body {
  * sideways for anyone who had collapsed the rail.
  */
 @media (min-width: 1024px) {
-  .cs-app { zoom: 0.8; }
+  .cs-app { --rail-gap: clamp(1rem, 1.45vw, 1.75rem); }
   .app-main {
-    padding-left: 309px;
+    padding-left: calc(232px + 2 * var(--rail-gap));
     /* The rail animates its own width; without this the column it makes room
        for would snap to the new offset while the rail was still moving. */
     transition: padding-left 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
   }
   html[data-sidebar="collapsed"] .app-main {
-    padding-left: 128px;
+    padding-left: calc(72px + 2 * var(--rail-gap));
   }
 }
 

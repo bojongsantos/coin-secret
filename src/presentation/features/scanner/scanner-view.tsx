@@ -1,6 +1,7 @@
 "use client";
 
-import { Loader2, Radar } from "lucide-react";
+import { useT } from "@/presentation/hooks/use-translate";
+import { Loader2, Radar, RefreshCw } from "lucide-react";
 import type { ScannerOpportunity } from "@/core/domain/models";
 import { usePlan } from "@/presentation/features/access/plan-provider";
 import { OpportunityCard } from "@/presentation/features/scanner/opportunity-card";
@@ -16,6 +17,7 @@ interface ScannerViewProps {
 }
 
 export function ScannerView({ data, total = data.length, loading, onRun }: ScannerViewProps) {
+  const { t } = useT();
   const { canAccess } = usePlan();
   const extended = canAccess("scannerExtended");
   const visible = extended ? data : data.slice(0, FREE_VISIBLE);
@@ -27,38 +29,37 @@ export function ScannerView({ data, total = data.length, loading, onRun }: Scann
         <div>
           <h2 className="flex items-center gap-2 text-[16px] font-bold">
             <Radar className="size-4.5 text-accent-2" />
-            Market Scanner – Best Opportunities Today
+            {t("scanner.title")}
           </h2>
           <p className="mt-0.5 text-[12px] text-muted">
-            {total} setup aktif ditemukan.
+            {t("zones.setupCount", { count: total })}
           </p>
         </div>
         <button
           type="button"
           onClick={onRun}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-3 px-3 py-1.5 text-[11px] font-semibold text-muted transition-colors hover:text-foreground disabled:opacity-60"
+          className="cs-icon-button" title={t("common.refresh")} aria-label={t("common.refresh")} aria-busy={loading}
         >
-          {loading && <Loader2 className="size-3.5 animate-spin" />}
-          {loading ? "Scanning…" : "Run Scanner"}
+          {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
         </button>
       </div>
 
       {data.length === 0 && !loading && (
         <div className="rounded-lg border border-border bg-surface-2 px-4 py-6 text-center text-[12px] text-muted-2">
-          No setups detected right now. Click “Run Scanner” to rescan the market.
+          {t("dashboard.noSetups")}
         </div>
       )}
 
-      <div className="sm:-mx-6 sm:overflow-x-auto sm:px-6 pb-1">
-        <div className="flex flex-col gap-4 sm:flex-row">
+      <div className="pb-1">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))]">
           {visible.map((opp) => (
             <OpportunityCard key={opp.signature ?? `${opp.pair.symbol}|${opp.timeframe}`} data={opp} />
           ))}
           {!extended && hiddenCount > 0 && (
-            <LockedOverlay feature="scannerExtended" className="w-full shrink-0 sm:w-72">
+            <LockedOverlay feature="scannerExtended" className="w-full min-w-0">
               <div className="flex h-44 items-center justify-center rounded-xl border border-border bg-surface-2 text-xs text-muted-2">
-                {hiddenCount} setup tambahan
+                {t("zones.moreSetups", { count: hiddenCount })}
               </div>
             </LockedOverlay>
           )}

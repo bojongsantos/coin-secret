@@ -8,7 +8,8 @@ import * as zod from "zod";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { emailOTP } from "better-auth/plugins";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import * as profile from "@/core/domain/identity/profile";
 import { createFixedWindowLimiter } from "@/core/application/rate-limit/fixed-window";
 import * as subscriptionRules from "@/core/domain/access/subscription";
 
@@ -134,7 +135,8 @@ test("production refuses demo authentication and reset while regular accounts re
 function configuredAuth(sent: { email: string; html: string }[], throttle: (email: string, action: string) => Promise<number> = async () => 0, initializeRegistrationTrial: (id: string) => Promise<void> = async () => undefined, registrationEmailIssue: (email: string) => Promise<string | null> = async () => null) {
   return load("src/infrastructure/auth/auth.ts", {
     "server-only": {}, "better-auth": { betterAuth: (options: unknown) => options },
-    "better-auth/api": { APIError, createAuthMiddleware }, zod,
+    "better-auth/api": { APIError, createAuthMiddleware, getSessionFromCtx }, zod,
+    "@/core/domain/identity/profile": profile,
     "better-auth/adapters/prisma": { prismaAdapter: (_client: unknown, options: { provider: string }) => {
       assert.equal(options.provider, "mysql", "authentication must use the target database dialect");
       return undefined;
@@ -150,6 +152,93 @@ function configuredAuth(sent: { email: string; html: string }[], throttle: (emai
     "@/core/domain/identity/session-policy": { sessionLimits: () => ({ absoluteMs: 30 * 86_400_000 }) },
   }).auth as Parameters<typeof betterAuth>[0];
 }
+
+test("profile edits require a session and password changes verify the credential and rotate all sessions", async () => {
+  const sent: { email: string; html: string }[] = [];
+  const email = "profile@example.invalid";
+  let cooldown = 0;
+  const configured = configuredAuth(sent, async (recipient, action) => {
+    assert.equal(recipient, email);
+    assert.equal(action, "change");
+    return cooldown;
+  });
+  const instance = betterAuth({
+    ...configured, database: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
+    secret: randomBytes(32).toString("base64"), rateLimit: { enabled: false }, logger: { disabled: true },
+  });
+  const password = randomBytes(24).toString("base64");
+  const next = randomBytes(24).toString("base64");
+  const send = (path: string, body: object, cookie = "", origin = "http://localhost:3000") =>
+    instance.handler(request(path, JSON.stringify(body), { origin, cookie }));
+  const cookies = (response: Response) => response.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
+  const session = async (cookie: string) =>
+    (await instance.handler(new Request("http://localhost:3000/api/auth/get-session", { headers: { cookie } }))).json();
+  const login = () => send("sign-in/email", { email, password });
+  const change = { currentPassword: password, newPassword: next, revokeOtherSessions: false };
+  assert.equal((await send("change-password", change)).status, 401);
+  assert.equal((await send("update-user", { name: "Alpha" })).status, 401);
+  assert.equal((await send("sign-up/email", { email, password, name: "Test" })).status, 200);
+  const otp = sent.at(-1)!.html.match(/<strong>(\d{6})<\/strong>/)![1];
+  assert.equal((await send("email-otp/verify-email", { email, otp })).status, 200);
+  const first = cookies(await login());
+  const second = cookies(await login());
+  for (const edit of [{ name: "   " }, { name: "Alpha", role: "ADMIN" }, { name: "Alpha", image: "invalid" }]) {
+    assert.equal((await send("update-user", edit, first)).status, 400);
+  }
+  assert.equal((await send("update-user", { name: "  Rafi   Nur  " }, first)).status, 200);
+  assert.equal((await session(first)).user.name, "Rafi Nur");
+  assert.equal((await session(first)).user.email, email);
+  assert.equal((await send("change-password", change, first, "https://foreign.example.invalid")).status, 403);
+  assert.equal((await send("change-password", { ...change, newPassword: password }, first)).status, 400);
+  assert.equal((await send("change-password", { ...change, newPassword: "short" }, first)).status, 400);
+  assert.equal((await send("change-password", { ...change, currentPassword: "a different password" }, first)).status, 400);
+  cooldown = 45;
+  const limited = await send("change-password", change, first);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("retry-after"), "45");
+  assert.ok(await session(second));
+  cooldown = 0;
+  const changed = await send("change-password", change, first);
+  assert.equal(changed.status, 200);
+  assert.equal(await session(first), null);
+  assert.equal(await session(second), null);
+  assert.ok(await session(cookies(changed)));
+  assert.equal((await login()).status, 401);
+  assert.equal((await send("sign-in/email", { email, password: next })).status, 200);
+});
+
+test("profile rules preserve Unicode names and reject normalized password reuse", () => {
+  assert.equal(profile.profileName("  Éva   陈  "), "Éva 陈");
+  for (const invalid of [null, "a", "x".repeat(81), "bad\nname", "fake\u202euser", "<name>"]) {
+    assert.equal(profile.profileName(invalid), null);
+  }
+  assert.equal(profile.passwordChangeIssue("Same password", "Ｓame password"), "PASSWORD_REUSED");
+  assert.equal(profile.passwordChangeIssue("Current password", " ".repeat(15)), "INVALID_NEW_PASSWORD");
+  assert.equal(profile.passwordChangeIssue("Current password", "Current password "), null);
+});
+
+test("Google-only users set their first password through a verified recovery code and keep Google linked", async () => {
+  const sent: { email: string; html: string }[] = [];
+  const email = "google-profile@example.invalid";
+  const user = { id: "user-google", email, emailVerified: true, name: "Example", createdAt: new Date(), updatedAt: new Date() };
+  const google = { id: "example", providerId: "google", accountId: "example", userId: user.id, createdAt: new Date(), updatedAt: new Date() };
+  const instance = betterAuth({
+    ...configuredAuth(sent), database: memoryAdapter({ user: [user], session: [], account: [google], verification: [] }),
+    secret: randomBytes(32).toString("base64"), rateLimit: { enabled: false }, logger: { disabled: true },
+  });
+  const { internalAdapter } = await instance.$context;
+  const send = (path: string, body: object) => instance.handler(request(path, JSON.stringify(body), { origin: "http://localhost:3000" }));
+  const password = randomBytes(24).toString("base64");
+  assert.equal((await send("email-otp/request-password-reset", { email })).status, 200);
+  assert.equal(await internalAdapter.findCredentialAccount(user.id), null);
+  const otp = sent.at(-1)!.html.match(/<strong>(\d{6})<\/strong>/)![1];
+  const result = await send("email-otp/reset-password", { email, otp, password });
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("set-cookie"), null);
+  assert.equal((await send("sign-in/email", { email, password })).status, 200);
+  const accounts = await internalAdapter.findAccounts(user.id);
+  assert.deepEqual(accounts.map(account => account.providerId).sort(), ["credential", "google"]);
+});
 
 test("Google requires explicit same-email linking and verified provisioning", async () => {
   const configured = configuredAuth([], async () => 0, async () => {});

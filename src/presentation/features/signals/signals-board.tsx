@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   CandlestickChart,
   Loader2,
+  Info,
   Lock,
   RefreshCw,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import { filterSignals, NEAR_ENTRY_PERCENT, type SignalFilter } from "@/core/dom
 import type { SdMarketSnapshot, SdScanHit } from "@/core/application/scanner/supply-demand-scan-service";
 import { setupSignature } from "@/core/domain/analysis/setup-signature";
 import { useT, type Translate } from "@/presentation/hooks/use-translate";
+import { Tooltip } from "@/presentation/ui/tooltip";
 import { CoinIcon } from "@/presentation/ui/coin-icon";
 import { statusMessageKey, type MessageKey } from "@/shared/i18n/messages";
 import { formatCompact } from "@/shared/lib/format";
@@ -30,7 +32,7 @@ const ALL_FILTERS: readonly BoardFilter[] = [...ACTIVE_FILTERS, "history", "miss
 function StatusPill({ status, t, prominent = false }: { status: string; t: Translate; prominent?: boolean }) {
   const key = statusMessageKey(status);
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full bg-surface font-medium text-foreground ${prominent ? "px-2.5 py-1.5 text-[10px]" : "px-2 py-1.5 text-[9px]"}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full bg-surface font-medium text-foreground ${prominent ? "px-2.5 py-1.5 text-[11px]" : "px-2 py-1.5 text-[11px]"}`}>
       <StatusIcon status={status} size={prominent ? 20 : 17} />
       {key ? t(key) : status}
     </span>
@@ -48,7 +50,7 @@ function VolumeBar({ volume, max, prominent = false }: { volume: number; max: nu
           style={{ width: `${percent}%` }}
         />
       </div>
-      <span className={`${prominent ? "w-12 text-[10px]" : "w-10 text-[9px]"} shrink-0 text-right font-medium tabular-nums text-muted`}>
+      <span className={`${prominent ? "w-12 text-[11px]" : "w-10 text-[11px]"} shrink-0 text-right font-medium tabular-nums text-muted`}>
         {formatCompact(volume)}
       </span>
     </div>
@@ -68,11 +70,11 @@ function SetupRowContent({ hit, max, t, prominent = false }: { hit: SdScanHit; m
       <div className="flex min-w-0 items-center gap-2.5">
         <CoinIcon symbol={hit.symbol} size={prominent ? 32 : 26} />
         <div className="min-w-0">
-          <p className={`break-words font-bold leading-tight sm:truncate ${prominent ? "text-[15px]" : "text-[13px]"}`}>
+          <p className={`[overflow-wrap:anywhere] font-bold leading-tight ${prominent ? "text-[15px]" : "text-[13px]"}`}>
             {hit.base}
-            <span className={`${prominent ? "text-[10px]" : "text-[9px]"} font-medium text-muted-2`}>/USDT</span>
+            <span className={`${prominent ? "text-[11px]" : "text-[11px]"} font-medium text-muted-2`}>/USDT</span>
           </p>
-          <p className={`mt-1 flex flex-wrap items-center gap-1.5 leading-tight tabular-nums ${prominent ? "text-[10px]" : "text-[9px]"}`}>
+          <p className={`mt-1 flex flex-wrap items-center gap-1.5 leading-tight tabular-nums ${prominent ? "text-[11px]" : "text-[11px]"}`}>
             <span className={up ? "text-positive" : "text-negative"}>
               {up ? "+" : ""}
               {hit.change24h.toFixed(2)}%
@@ -89,7 +91,7 @@ function SetupRowContent({ hit, max, t, prominent = false }: { hit: SdScanHit; m
       </div>
 
       <span
-        className={`text-center font-bold tabular-nums ${prominent ? "text-[14px]" : "text-[12px]"} ${
+        className={`text-center font-bold tabular-nums ${prominent ? "text-[15px]" : "text-[14px]"} ${
           hit.direction === "long" ? "text-positive" : "text-negative"
         }`}
       >
@@ -102,7 +104,7 @@ function SetupRowContent({ hit, max, t, prominent = false }: { hit: SdScanHit; m
         ) : (
           <StatusPill status={hit.status} t={t} prominent={prominent} />
         )}
-        {hit.exchange === null && <span className="text-[9px] text-warning">{t("chart.sourceUnverified")}</span>}
+        {hit.exchange === null && <span className="text-[11px] text-warning">{t("chart.sourceUnverified")}</span>}
       </div>
     </>
   );
@@ -190,7 +192,7 @@ function Column({
   loading: boolean;
   unavailable: boolean;
   t: Translate;
-  maxHeight: number;
+  maxHeight?: number;
   onSelect?: (symbol: string, timeframe: SdScanHit["timeframe"], signature: string) => void;
 }) {
   const { authenticated, canAccess } = usePlan();
@@ -201,15 +203,15 @@ function Column({
   const restricted = !canAccess("signals");
   const showBlurredPreview = restricted && dashboard && hits.length > 0;
   return (
-    <section className="cs-card flex min-w-0 flex-col p-4 sm:p-5">
+    <section className="cs-card flex min-w-0 flex-col p-3 sm:p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className={`${dashboard ? "text-[17px]" : "text-[15px]"} font-bold tracking-tight`}>{t(title)}</h3>
         {!showBlurredPreview && !loading && !unavailable && (
-          <span className="text-[11px] text-muted-2">{t("zones.setupCount", { count: totalCount })}</span>
+          <span className="text-xs text-muted">{t("zones.setupCount", { count: totalCount })}</span>
         )}
       </div>
 
-      <div className={`cs-signal-labels mt-5 hidden gap-2 pb-2 font-medium uppercase text-muted sm:grid ${dashboard ? "text-[9px]" : "text-[8px]"}`}>
+      <div className="cs-signal-labels mt-4 hidden gap-2 border-b border-border pb-2 text-[11px] font-semibold uppercase text-muted sm:grid">
         <span>{t("zones.pair")}</span>
         <span>{t("zones.volume24h")}</span>
         <span className="text-center">{t("zones.confidence")}</span>
@@ -219,8 +221,8 @@ function Column({
       {/* The board carries a couple of hundred pairs; the column scrolls
           rather than the page growing to the length of the longest side. */}
       <div
-        className={`-mx-1 min-h-[220px] px-1 ${showBlurredPreview ? "overflow-hidden" : "scrollbar-thin overflow-y-auto"}`}
-        style={showBlurredPreview ? undefined : { maxHeight }}
+        className={`-mx-1 mt-1 px-1 ${showBlurredPreview ? "overflow-hidden" : "scrollbar-thin overflow-y-auto"}`}
+        style={showBlurredPreview ? undefined : { maxHeight: maxHeight ?? "max(20rem, calc(100dvh - 21rem))" }}
       >
         {loading && hits.length === 0 ? (
           <div className="space-y-3 py-4" aria-hidden="true">
@@ -233,7 +235,7 @@ function Column({
         ) : hits.length === 0 ? (
           <p className="px-3 py-10 text-center text-[12px] text-muted-2">{t(filtered ? "signals.filteredEmpty" : "zones.empty")}</p>
         ) : (
-          <div className="space-y-0.5">
+          <div className="divide-y divide-border/65">
             {hits.map((hit) => (
               <SetupRow key={setupSignature(hit)} hit={hit} max={max} t={t} onSelect={onSelect} />
             ))}
@@ -282,7 +284,7 @@ export function SignalsBoard({
   error,
   onRefresh,
   failedCount = 0,
-  maxHeight = 600,
+  maxHeight,
   onSelect,
   stale = false,
   lastUpdated,
@@ -321,20 +323,23 @@ export function SignalsBoard({
     ? new Date(lastUpdated).toLocaleTimeString(locale === "id" ? "id-ID" : "en-GB", { hour12: false, timeZoneName: "short" })
     : null;
   return (
-    <div className="cs-panel relative p-4 sm:p-5">
+    <div className="cs-panel relative p-3 sm:p-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 text-[22px] font-bold tracking-tight sm:text-[24px]">
+        <h2 className="flex items-center gap-2.5 text-xl font-bold tracking-tight sm:text-[22px]">
           <CandlestickChart className="size-6 text-accent-blue" />
           {t("nav.signals")}
+          {full && <Tooltip content={t("signals.filterHelp", { percent: NEAR_ENTRY_PERCENT })}><Info className="size-4" /></Tooltip>}
         </h2>
         {!archive && <button
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          className="cs-primary inline-flex h-8 items-center gap-2 rounded-lg px-3 text-[11px] font-semibold text-white disabled:opacity-50"
+          title={t("common.refresh")}
+          aria-busy={loading}
+          className="cs-icon-button"
         >
           {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-          {t("common.refresh")}
+          <span className="sr-only">{t("common.refresh")}</span>
         </button>}
       </div>
 
@@ -362,7 +367,7 @@ export function SignalsBoard({
         <SignalHistory key={filter} missedOnly={filter === "missed"} />
       ) : (
         <>
-          <DataStatus error={error ?? (failedCount > 0 ? t("scan.partialFailure", { count: failedCount }) : null)} stale={stale} lastUpdated={lastUpdated} loading={loading} onRetry={onRefresh} />
+          {(!loading || stale || error || failedCount > 0) && <DataStatus error={error ?? (failedCount > 0 ? t("scan.partialFailure", { count: failedCount }) : null)} stale={stale} lastUpdated={lastUpdated} loading={loading} onRetry={onRefresh} />}
           {stale && scanTime && (
             <p className="mt-2 text-xs text-warning">{t("signals.delayed", { time: scanTime })}</p>
           )}
@@ -372,7 +377,7 @@ export function SignalsBoard({
           {paused ? (
             <p role="status" className="mt-3 text-xs text-warning">{t("signals.expired")}</p>
           ) : (
-            <div key={filter} className="mt-4 grid gap-3.5 xl:grid-cols-2 [&>*]:min-w-0">
+            <div key={filter} className="mt-4 grid items-start gap-3.5 xl:grid-cols-2 [&>*]:min-w-0">
               <Column title="signals.longSetup" hits={longs} filtered={filtered} totalCount={filtered ? longs.length : demandTotal} loading={loading} unavailable={unavailable} t={t} maxHeight={maxHeight} onSelect={onSelect} />
               <Column title="signals.shortSetup" hits={shorts} filtered={filtered} totalCount={filtered ? shorts.length : supplyTotal} loading={loading} unavailable={unavailable} t={t} maxHeight={maxHeight} onSelect={onSelect} />
             </div>

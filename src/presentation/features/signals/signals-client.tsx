@@ -67,9 +67,9 @@ export function SignalsClient() {
               <span className="mb-5 flex size-14 items-center justify-center rounded-full border border-muted text-foreground">
                 <Lock className="size-7" aria-hidden />
               </span>
-              <h1 className="cs-heading-gradient text-[34px] font-bold tracking-tight">{t("signals.locked")}</h1>
-              <p className="mt-2 text-xs text-muted">{t("signals.lockedBody")}</p>
-              <Link href={authenticated ? "/pricing" : "/login?next=%2Fsignals"} className="cs-primary mt-6 inline-flex items-center gap-2 rounded-full px-8 py-2.5 text-sm font-semibold text-white">
+              <h1 className="cs-heading-gradient text-2xl sm:text-3xl font-bold tracking-tight">{t("signals.locked")}</h1>
+              <p className="mt-2 text-sm text-muted">{t("signals.lockedBody")}</p>
+              <Link href={authenticated ? "/pricing" : "/login?next=%2Fsignals"} className="cs-primary mt-6 inline-flex items-center gap-2 rounded-lg px-8 py-2.5 text-sm font-semibold text-white">
                 <Lock className="size-4" aria-hidden /> {t(authenticated ? "common.unlockPro" : "account.signIn")}
               </Link>
             </section>

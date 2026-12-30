@@ -76,6 +76,12 @@ export function DashboardClient() {
     // different one shows an empty plan for a symbol the strip just called a
     // setup, which reads as a bug rather than as a different timeframe.
     if (setupTimeframe) setTimeframe(setupTimeframe);
+    if (typeof window !== "undefined" && window.matchMedia("(width < 1024px)").matches) {
+      requestAnimationFrame(() => document.getElementById("selected-setup")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        block: "start",
+      }));
+    }
   };
 
   return (
@@ -85,6 +91,7 @@ export function DashboardClient() {
           context={context}
           sentiment={sentiment}
           analysis={analysis}
+          pendingAnalysis={scanLoading || Boolean(activeSymbol && !analysis && !error)}
           loading={marketLoading}
           onRefresh={refreshMarket}
           refreshing={marketLoading}
@@ -125,7 +132,7 @@ export function DashboardClient() {
           />
         </section>
         {activeSymbol && (
-          <section className="cs-panel flex flex-col gap-6 p-4 sm:p-5">
+          <section id="selected-setup" className="scroll-mt-24 cs-panel flex flex-col gap-6 p-4 sm:p-5">
             <ChartDataStatus retained={Boolean(analysis?.levels?.length)} connectionState={connectionState} exchange={exchange} lastUpdated={lastUpdated} setupState={setupState} setupError={setupError} historyError={history?.error} retry={retry} />
 
             {error && !analysis && (

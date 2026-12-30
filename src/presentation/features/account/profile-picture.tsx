@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Check, Upload } from "lucide-react";
+import { Check, Loader2, RotateCcw, Upload } from "lucide-react";
 import { AVATARS } from "@/core/domain/identity/avatar";
 import type { CurrentUserDto } from "@/core/domain/identity";
 import { notifyAuthStateChanged } from "@/infrastructure/auth/auth-client";
@@ -54,15 +54,15 @@ export function ProfilePicture({ user }: { user: CurrentUserDto }) {
   }
 
   return (
-    <fieldset disabled={busy} className="my-4 min-w-0 border-b border-border pb-4">
-      <legend className="text-xs font-semibold text-muted">{t("avatar.title")}</legend>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-accent-blue to-accent font-bold uppercase text-white">
-          {choice ? <Image unoptimized src={choice} alt={t("avatar.title")} width={64} height={64} className="size-full object-cover" /> : user.name.slice(0, 2)}
+    <fieldset disabled={busy} className="min-w-0 border-b border-border pb-5">
+      <legend className="sr-only">{t("avatar.title")}</legend>
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-accent-blue to-accent text-xl font-bold uppercase text-white ring-2 ring-border">
+          {choice ? <Image unoptimized src={choice} alt={t("avatar.title")} width={80} height={80} className="size-full object-cover" /> : Array.from(user.name).slice(0, 2).join("")}
         </span>
         <div className="min-w-0 flex-1 basis-32">
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface-3 px-3 text-xs font-semibold focus-within:ring-2 focus-within:ring-accent-blue">
-            <Upload className="size-4" />{t("avatar.upload")}
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface-3 px-3 text-sm font-semibold transition-colors hover:border-border-strong focus-within:ring-2 focus-within:ring-accent-blue">
+            <Upload aria-hidden className="size-4 shrink-0" />{t("avatar.upload")}
             <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
               const upload = event.target.files?.[0];
               event.target.value = "";
@@ -74,26 +74,32 @@ export function ProfilePicture({ user }: { user: CurrentUserDto }) {
               select(URL.createObjectURL(upload), upload);
             }} />
           </label>
-          <p className="mt-1 text-xs text-muted">JPG, PNG, WebP · 8 MB</p>
+          <p className="mt-1.5 text-xs text-muted">JPG, PNG, WebP · 8 MB</p>
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         {AVATARS.map((path, i) => (
-          <button key={path} type="button" aria-label={names[i]} aria-pressed={choice === path}
-            onClick={() => select(path)} className="relative size-12 rounded-full ring-2 ring-border hover:ring-accent-blue aria-pressed:ring-accent-blue">
+          <button key={path} type="button" aria-label={names[i]} title={names[i]} aria-pressed={choice === path}
+            onClick={() => select(path)} className="relative size-12 rounded-full ring-2 ring-border transition-shadow hover:ring-accent-blue aria-pressed:ring-accent-blue">
             <Image unoptimized src={path} alt="" width={48} height={48} className="rounded-full" />
-            {choice === path && <Check className="absolute -bottom-1 -right-1 size-5 rounded-full bg-accent-blue p-1 text-white" />}
+            {choice === path && <Check aria-hidden className="absolute -bottom-1 -right-1 size-5 rounded-full bg-accent p-1 text-white" />}
           </button>
         ))}
+        {!dirty && saved && (
+          <button type="button" onClick={() => select(null)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-foreground">
+            <RotateCcw aria-hidden className="size-4" />{t("avatar.reset")}
+          </button>
+        )}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 text-xs font-semibold">
-        {dirty && <button type="button" onClick={save} className="min-h-11 rounded-xl bg-accent-blue px-4 text-white disabled:opacity-60">{busy ? "…" : t("avatar.save")}</button>}
-        {dirty ? <button type="button" className="min-h-11" onClick={() => select(saved)}>{t("avatar.cancel")}</button>
-          : saved && <button type="button" className="min-h-11 text-muted" onClick={() => select(null)}>{t("avatar.reset")}</button>}
-      </div>
-      <p role="status" className={notice === "saved" ? "text-xs text-positive" : "text-xs text-negative"}>
-        {notice && t(`avatar.${notice}`)}
-      </p>
+      {dirty && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 text-sm font-semibold">
+          <button type="button" onClick={save} aria-busy={busy} aria-label={t("avatar.save")} className="inline-flex min-h-11 items-center justify-center rounded-[10px] bg-accent px-4 text-white transition-colors hover:bg-accent-blue/85 disabled:opacity-60">
+            {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : t("avatar.save")}
+          </button>
+          <button type="button" className="min-h-11 hover:text-accent-2" onClick={() => select(saved)}>{t("avatar.cancel")}</button>
+        </div>
+      )}
+      {notice && <p role="status" className={`mt-2 text-sm ${notice === "saved" ? "text-positive" : "text-negative"}`}>{t(`avatar.${notice}`)}</p>}
     </fieldset>
   );
 }

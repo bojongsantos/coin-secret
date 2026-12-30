@@ -1,10 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Lock,
+  LayoutGrid, CandlestickChart, Newspaper, CreditCard, UserCog, Crown, Layers3,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
@@ -19,22 +18,19 @@ interface NavItem {
   id: string;
   label: MessageKey;
   href: string;
-  icon?: string;
-  /** Named in the design, but there is nothing behind it yet. */
-  soon?: boolean;
+  icon: typeof LayoutGrid;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: "dashboard", label: "nav.dashboard", href: "/dashboard", icon: "dashboard" },
-  { id: "signals", label: "nav.signals", href: "/signals", icon: "signals" },
-  { id: "alpha", label: "nav.alphaReport", href: "#", icon: "alpha-report", soon: true },
-  { id: "unlock", label: "nav.tokenUnlock", href: "#", soon: true },
-  { id: "news", label: "nav.news", href: "/news", icon: "news", soon: false },
-  { id: "pricing", label: "nav.pricing", href: "/pricing", icon: "pricing" },
+  { id: "dashboard", label: "nav.dashboard", href: "/dashboard", icon: LayoutGrid },
+  { id: "signals", label: "nav.signals", href: "/signals", icon: CandlestickChart },
+  { id: "news", label: "nav.news", href: "/news", icon: Newspaper },
+  { id: "pricing", label: "nav.pricing", href: "/pricing", icon: CreditCard },
+  { id: "account", label: "nav.account", href: "/account", icon: UserCog },
 ];
 
 /** The width the main column is offset by, expanded and collapsed. */
-export const SIDEBAR_WIDTH = 253;
+export const SIDEBAR_WIDTH = 232;
 export const SIDEBAR_WIDTH_COLLAPSED = 72;
 
 /**
@@ -54,22 +50,24 @@ export function AppSidebar() {
 
   const collapsed = sidebar === "collapsed";
   const pro = plan === "premium";
+  const PlanIcon = pro ? Crown : Layers3;
 
   return (
     <aside
       className="cs-sidebar fixed z-30 hidden transition-[width] duration-[220ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] lg:block"
       style={{ width: collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH }}
     >
-      <div className="cs-panel cs-sidebar-panel flex h-full flex-col overflow-hidden">
-        <div className={`flex h-24 shrink-0 items-center ${collapsed ? "justify-center px-2" : "px-5"}`}>
+      <div className="cs-panel cs-sidebar-panel flex h-full flex-col overflow-y-auto overflow-x-hidden">
+        <div className={`flex h-20 shrink-0 items-center ${collapsed ? "justify-center px-2" : "px-5"}`}>
           <Link href="/dashboard" aria-label={t("nav.dashboardHome", { brand: BRAND_NAME })}>
-            {collapsed ? <BrandMark size={26} /> : <BrandLockup height={26} />}
+            {collapsed ? <BrandMark size={26} /> : <BrandLockup height={24} />}
           </Link>
         </div>
 
-        <nav className={`flex-1 space-y-1.5 overflow-y-auto ${collapsed ? "px-2" : "px-4"}`}>
+        <nav aria-label={t("nav.primary")} className={`grow space-y-1.5 pb-5 ${collapsed ? "px-2" : "px-4"}`}>
           {NAV_ITEMS.map((item) => {
-            const active = !item.soon && pathname === item.href;
+            if (item.id === "account" && !authenticated) return null;
+            const active = pathname === item.href || pathname.startsWith(item.href + "/");
             const label = t(item.label);
             const body = (
               <>
@@ -82,46 +80,19 @@ export function AppSidebar() {
                     active ? "bg-accent-blue" : "bg-transparent"
                   }`}
                 />
-                {item.icon ? (
-                  <Image
-                    src={`/icons/sidebar/${item.icon}-${active ? "blue" : "grey"}.png`}
-                    alt=""
-                    width={20}
-                    height={20}
-                    unoptimized
-                    className="size-5 shrink-0 object-contain"
-                  />
-                ) : (
-                  <Lock className="size-[18px] shrink-0 text-muted" aria-hidden />
-                )}
-                {!collapsed && (
-                  <>
-                    <span className="flex-1 truncate text-left">{label}</span>
-                    {item.soon && (
-                      <span className="shrink-0 rounded-full border border-accent-blue/30 bg-accent-blue/15 px-1 py-0.5 text-[7px] font-medium leading-[10px] text-accent-blue">
-                        {t("nav.comingSoon")}
-                      </span>
-                    )}
-                  </>
-                )}
+                <item.icon aria-hidden className="size-5 shrink-0" strokeWidth={active ? 2.15 : 1.75} />
+                {!collapsed && <span className="flex-1 text-left">{label}</span>}
               </>
             );
-            const className = `group relative flex w-full items-center rounded-lg text-[13px] transition-colors ${
+            const className = `group relative flex w-full items-center rounded-lg text-sm transition-colors ${
               collapsed ? "justify-center px-0 py-3" : "gap-2.5 py-3 pl-3.5 pr-2.5"
             } ${
               active
-                ? "bg-surface-3 font-semibold text-foreground"
+                ? "bg-accent-blue/15 font-bold text-accent-2"
                 : "font-medium text-muted hover:bg-surface-3/60 hover:text-foreground"
             }`;
 
-            // Nothing is behind the three that are still being built, so they
-            // are not links at all rather than links that go nowhere.
-            return item.soon ? (
-              <span key={item.id} className={`${className} cursor-default`} title={collapsed ? label : undefined}>
-                {body}
-                {collapsed && <span className="sr-only">{label}</span>}
-              </span>
-            ) : (
+            return (
               <Link
                 key={item.id}
                 href={item.href}
@@ -141,6 +112,7 @@ export function AppSidebar() {
             type="button"
             onClick={() => setSidebar(toggledSidebar(sidebar))}
             aria-expanded={!collapsed}
+            aria-label={t(collapsed ? "nav.openSidebar" : "nav.closeSidebar")}
             title={t(collapsed ? "nav.openSidebar" : "nav.closeSidebar")}
             className={`flex w-full items-center rounded-xl border border-border bg-surface-3/60 text-[12.5px] font-semibold text-muted transition-colors hover:border-border-strong hover:text-foreground ${
               collapsed ? "justify-center py-2.5" : "gap-2.5 px-3.5 py-2.5"
@@ -150,24 +122,24 @@ export function AppSidebar() {
             {!collapsed && t("nav.closeSidebar")}
           </button>
 
-          {!collapsed && (
-            <div
-              className={`rounded-2xl p-4 ${
-                pro
-                  ? "bg-gradient-to-br from-accent-blue to-accent text-white"
-                  : "border border-border bg-surface-3/60"
-              }`}
-            >
-              <p className={`text-[12.5px] font-bold ${pro ? "text-white" : "text-foreground"}`}>
+          {collapsed ? (
+            <Link href={pro ? "/account" : "/pricing"} aria-label={t(pro ? "sidebar.proTitle" : "sidebar.freeTitle")} title={t(pro ? "sidebar.proTitle" : "sidebar.freeTitle")}
+              className="flex h-11 items-center justify-center rounded-xl bg-accent-blue/10 text-accent-2 hover:bg-accent-blue/20">
+              <PlanIcon className="size-5" />
+            </Link>
+          ) : (
+            <div className={`rounded-xl border p-3.5 ${pro ? "border-accent-blue/40 bg-accent-blue/10" : "border-border bg-surface"}`}>
+              <p className="flex items-center gap-2 text-sm font-bold">
+                <span className="inline-flex size-8 items-center justify-center rounded-lg bg-accent-blue/15 text-accent-2"><PlanIcon className="size-[18px]" /></span>
                 {t(pro ? "sidebar.proTitle" : "sidebar.freeTitle")}
               </p>
-              <p className={`mt-1 text-[11.5px] leading-snug ${pro ? "text-white/85" : "text-muted"}`}>
+              <p className="mt-2 text-xs leading-relaxed text-muted">
                 {t(pro ? "sidebar.proBody" : authenticated ? "sidebar.freeBody" : "sidebar.guestBody")}
               </p>
               {!pro && (
                 <Link
                   href={authenticated ? "/pricing" : `/login?next=${encodeURIComponent(pathname)}`}
-                  className="mt-3 block rounded-lg bg-gradient-to-r from-accent-blue to-accent px-3 py-2 text-center text-[12px] font-bold text-white transition-opacity hover:opacity-90"
+                  className="mt-3 block rounded-lg cs-primary px-3 py-2.5 text-center text-[13px] font-bold text-white transition-opacity hover:opacity-90"
                 >
                   {t(authenticated ? "common.unlockPro" : "account.signIn")}
                 </Link>

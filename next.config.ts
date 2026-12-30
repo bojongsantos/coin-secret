@@ -40,6 +40,7 @@ const nextConfig: NextConfig = {
     root: process.cwd(),
   },
   images: {
+    qualities: [75, 90],
     remotePatterns: [
       // Binance's own logo host. The board is made of Binance pairs and it has
       // a logo for every one of them; the source below covers 138 of the 193.

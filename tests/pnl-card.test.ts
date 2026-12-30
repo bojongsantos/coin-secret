@@ -164,3 +164,9 @@ test("1INCH skips the Binance image that returns a black placeholder with HTTP 2
     assert.deepEqual(coinIconSources(symbol), ["https://assets.coincap.io/assets/icons/1inch@2x.png"]);
   }
 });
+
+test("blank provider images are skipped for QNT and FET", () => {
+  for (const ticker of ["QNT", "FET"]) {
+    assert.deepEqual(coinIconSources(ticker + "USDT"), [`https://assets.coincap.io/assets/icons/${ticker.toLowerCase()}@2x.png`]);
+  }
+});

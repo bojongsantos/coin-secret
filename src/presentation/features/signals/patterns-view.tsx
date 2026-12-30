@@ -203,10 +203,10 @@ export function PatternsView() {
           type="button"
           onClick={refresh}
           disabled={loading || !signalsEnabled}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-accent to-accent-blue px-3.5 py-2 text-[12px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="cs-icon-button" title={t("zones.scanAll")}
         >
           {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-          {loading ? t("dashboard.scanning") : t("zones.scanAll")}
+          <span className="sr-only">{t("zones.scanAll")}</span>
         </button>
       </div>
 

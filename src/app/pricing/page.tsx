@@ -6,10 +6,15 @@ import { PricingModule } from "@/presentation/features/pricing/pricing-module";
 import { AppShell } from "@/presentation/layout/app-shell";
 import { billingQuote, isBillingPeriod } from "@/core/domain/billing/plans";
 
+const title = "CoinSecret Pricing | Compare Free and Pro Plans";
+const description = "Compare Free and Pro access to crypto signals, charts and trading plans. Check monthly, six-month and annual prices in Indonesian rupiah.";
+
 export const metadata: Metadata = {
-  title: "CoinSecret",
-  description: "Compare CoinSecret Free and Pro plans, access periods, and payment options.",
+  title,
+  description,
   alternates: { canonical: "https://coinsecret.io/pricing" },
+  openGraph: { title, description, type: "website", url: "/pricing", images: ["/og.png"] },
+  twitter: { card: "summary_large_image", title, description, images: ["/og.png"] },
 };
 
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {

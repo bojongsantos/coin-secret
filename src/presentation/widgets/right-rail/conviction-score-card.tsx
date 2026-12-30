@@ -23,56 +23,43 @@ function tooltipFor(t: Translate, id: string): string | undefined {
   return key ? t(key) : undefined;
 }
 
-/** Stable component colors mirror the supplied confidence-score legend. */
-function dotColor(id: string): string {
-  return {
-    quality: "var(--color-negative)",
-    freshness: "var(--color-warning)",
-    touches: "var(--color-positive)",
-    base: "var(--color-accent-blue)",
-  }[id] ?? "var(--color-muted-2)";
-}
 
-export function ConvictionScoreCard({ data }: { data: ConvictionScore }) {
+export function ConvictionScoreCard({ data, loading }: { data: ConvictionScore; loading: boolean }) {
   const { t } = useT();
-  const waiting = data.score === 0 && data.grade === "F";
+  const waiting = data.components.length === 0;
 
   return (
-    <section className="cs-card @container p-5">
-      <h3 className="text-[16px] font-semibold">{t("rail.confidenceScore")}</h3>
-
-      {/* Ring beside its parts, not above them: the four contributions are a
-          reading of the number, and side by side they are read as one thing. */}
-      <div className="mt-6 flex flex-col items-center gap-6 @[420px]:flex-row @[420px]:justify-between @[420px]:gap-6">
-        <div className="max-w-full shrink-0">
-          {waiting ? (
-            <span className="block w-32 py-10 text-center text-[13px] font-semibold text-muted-2">
-              {t("rail.waitingForData")}
-            </span>
+    <section className="cs-card @container flex flex-col p-4">
+      <h3 className="flex items-center gap-2 text-base font-bold">
+        {t("rail.confidenceScore")}
+        <Tooltip content={t("rail.confidenceHelp")}><Info className="size-4" /></Tooltip>
+      </h3>
+      {waiting ? (
+        <div className="flex flex-1 items-center justify-center py-6" role="status">
+          {loading ? (
+            <div role="img" aria-label={t("rail.waitingForData")} className="size-32 animate-pulse rounded-full border-[10px] border-surface-3" />
           ) : (
-            <ConvictionRing score={data.score} />
+            <span className="text-sm text-muted">{t("metric.unavailable")}</span>
           )}
         </div>
-
-        <LockedOverlay feature="convictionDetail" className="w-full min-w-[164px] flex-1">
-          <ul className="space-y-4">
-            {data.components.map((comp) => (
-              <li key={comp.id} className="flex items-center gap-3">
-                <span
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: dotColor(comp.id) }}
-                />
-                <span className="min-w-0 flex-1 text-[15px] font-medium leading-snug text-foreground">
-                  {labelFor(t, comp.id) ?? comp.label}
-                </span>
-                <Tooltip content={tooltipFor(t, comp.id) ?? comp.detail}>
-                  <Info className="size-4 shrink-0 text-muted-2 transition-colors hover:text-muted" />
-                </Tooltip>
-              </li>
-            ))}
-          </ul>
-        </LockedOverlay>
-      </div>
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 pt-3 @[392px]:flex-row @[392px]:gap-5">
+          <ConvictionRing score={data.score} />
+          <LockedOverlay feature="convictionDetail" className="w-full min-w-0 @[392px]:flex-1">
+            <ul className="divide-y divide-border">
+              {data.components.map((comp) => (
+                <li key={comp.id} className="flex items-center gap-2 py-1.5 text-[13px] font-medium">
+                  <span className="min-w-0 text-muted">{labelFor(t, comp.id) ?? comp.label}</span>
+                  <Tooltip content={tooltipFor(t, comp.id) ?? comp.detail}>
+                    <Info className="size-4" />
+                  </Tooltip>
+                  <span className="ml-auto font-bold tabular-nums">{comp.display}</span>
+                </li>
+              ))}
+            </ul>
+          </LockedOverlay>
+        </div>
+      )}
     </section>
   );
 }

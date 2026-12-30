@@ -55,6 +55,7 @@ function ui() {
     "@/presentation/features/access/plan-provider": { usePlan: () => ({ authenticated: false, canAccess: () => false }) },
     "lucide-react": { CandlestickChart: "icon", Clock3: "clock", Loader2: "loader", Lock: "lock", RefreshCw: "refresh" },
     "@/presentation/hooks/use-translate": { useT: () => ({ t: (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate("en", key, vars), locale: "en" }) },
+    "@/presentation/ui/tooltip": { Tooltip: "tooltip" },
     "@/presentation/ui/coin-icon": { CoinIcon: "coin" },
     "@/presentation/ui/status-icon": { StatusIcon: "status-icon" },
     "@/shared/i18n/messages": { statusMessageKey: () => undefined },
@@ -343,8 +344,10 @@ test("unavailable market metrics do not show a zero delta, while a measured zero
   for (const warning of [true, false]) {
     const rendered = api.MarketContextCard({ data: {
       ...marketFallback,
+      fundingRate: { ...marketFallback.fundingRate, hint: "BTC perp · example-source", warning: false },
       dominance: { ...marketFallback.dominance, value: warning ? "—" : "59.12%", warning },
     } });
+    assert.doesNotMatch(textOf(rendered), /example-source/);
     const dominance = nodesOf(rendered).find((node) => textOf(node).trim().startsWith("BTC Dominance"))!;
     assert.ok(dominance, "the dominance metric must remain present");
     if (warning) {

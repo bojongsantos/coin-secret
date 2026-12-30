@@ -1,72 +1,37 @@
 import { arcPath, GAUGE_CX, GAUGE_CY, GAUGE_R, pointAt } from "@/shared/lib/gauge-geometry";
 
-function scoreColor(score: number): string {
-  if (score >= 75) return "var(--color-positive)";
-  if (score >= 55) return "#84cc16";
-  if (score >= 35) return "var(--color-warning)";
-  return "var(--color-negative)";
-}
-
 interface GaugeProps {
   score: number;
   label?: string;
   width?: number;
 }
 
-export function Gauge({ score, label, width = 210 }: GaugeProps) {
-  const color = scoreColor(score);
-  const needleTip = pointAt(score, GAUGE_R - 34);
-  const needleBase = pointAt(score, 5);
+const bands = ["var(--color-negative)", "var(--color-warning)", "var(--color-muted-2)", "#8bc748", "var(--color-positive)"];
 
+export function Gauge({ score, label, width = 230 }: GaugeProps) {
+  const value = Math.min(100, Math.max(0, score));
   return (
-    <div className="relative flex w-full flex-col items-center" style={{ maxWidth: width }}>
-      {/* No transform on the group: the viewBox already maps these 200 units
-          onto `width`, and scaling again pushed the arc past the right and
-          bottom edges where it was clipped. */}
-      <svg viewBox="0 0 200 116" className="block h-auto w-full">
-        <g>
-          <path d={arcPath(0, 100, GAUGE_R)} fill="none" stroke="var(--color-surface-3)" strokeWidth={11} strokeLinecap="round" />
-          <path
-            d={arcPath(0, score, GAUGE_R)}
-            fill="none"
-            stroke={color}
-            strokeWidth={11}
-            strokeLinecap="round"
-            style={{ transition: "stroke-dasharray 400ms ease" }}
-          />
-          {[0, 25, 50, 75, 100].map((t) => {
-            const inner = pointAt(t, GAUGE_R - 7);
-            const outer = pointAt(t, GAUGE_R + 7);
-            return (
-              <line
-                key={t}
-                x1={inner.x}
-                y1={inner.y}
-                x2={outer.x}
-                y2={outer.y}
-                stroke="var(--color-border-strong)"
-                strokeWidth={2}
-                strokeLinecap="round"
-              />
-            );
-          })}
-          <line
-            x1={needleBase.x}
-            y1={needleBase.y}
-            x2={needleTip.x}
-            y2={needleTip.y}
-            stroke="var(--color-foreground)"
-            strokeWidth={2.5}
-            strokeLinecap="round"
-          />
-          <circle cx={GAUGE_CX} cy={GAUGE_CY} r={5} fill="var(--color-foreground)" />
+    <div className="flex w-full flex-col items-center" style={{ maxWidth: width }}>
+      <svg viewBox="0 10 200 104" className="block h-auto w-full" aria-hidden="true">
+        {bands.map((color, i) => (
+          <path key={color} d={arcPath(i * 20 + 1, i * 20 + 19, GAUGE_R)}
+            stroke={color} strokeWidth={10} fill="none" />
+        ))}
+        {Array.from({ length: 21 }, (_, i) => {
+          const a = pointAt(i * 5, GAUGE_R - 11);
+          const b = pointAt(i * 5, GAUGE_R - (i % 4 === 0 ? 18 : 14));
+          return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+            stroke="var(--color-muted)" strokeWidth={1.25} opacity={i % 4 === 0 ? 1 : 0.48} />;
+        })}
+        <g style={{ transformOrigin: `${GAUGE_CX}px ${GAUGE_CY}px`, transform: `rotate(${value * 1.8}deg)` }}
+          className="motion-safe:transition-transform motion-safe:duration-500">
+          <path d="M 42 104 L 100 101 L 100 107 Z" fill="var(--color-foreground)" />
+          <circle cx={GAUGE_CX} cy={GAUGE_CY} r={5.5} fill="var(--color-foreground)" />
           <circle cx={GAUGE_CX} cy={GAUGE_CY} r={2.5} fill="var(--color-background)" />
         </g>
       </svg>
-      <div className="z-10 flex flex-col items-center leading-none">
-        <span className="mt-2 text-[36px] font-bold tracking-[-0.03em]">{score}</span>
-        <span className="mt-2 text-[14px] font-medium uppercase text-muted">{label ?? "Neutral"}</span>
-      </div>
+      <span className="mt-2 font-display text-4xl leading-none font-bold tabular-nums">{value}</span>
+      <span className="mt-1 text-sm font-semibold text-muted">{label}</span>
     </div>
   );
 }

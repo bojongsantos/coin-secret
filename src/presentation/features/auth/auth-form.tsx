@@ -82,7 +82,7 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "login" | "reg
     <main className="flex min-h-dvh items-center justify-center bg-background p-4 text-foreground">
       <div className="animate-pop w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl">
         <Link href="/" className="mb-6 flex items-center justify-center" aria-label={BRAND_NAME}>
-          <BrandLockup height={34} />
+          <BrandLockup height={28} />
         </Link>
         <h1 className="text-xl font-bold">{t(mode === "login" ? "auth.signInTitle" : "auth.signUpTitle")}</h1>
         <p className="mt-1 text-sm text-muted">{t(mode === "login" ? "auth.signInBlurb" : "auth.signUpBlurb")}</p>

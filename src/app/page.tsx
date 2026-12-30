@@ -7,8 +7,15 @@ import { selectedPaymentProvider } from "@/infrastructure/billing/gateway-factor
 
 export const dynamic = "force-dynamic";
 
+const title = "CoinSecret | Crypto Signals & Supply and Demand Charts";
+const description = "Scan crypto markets for long and short setups. Explore supply and demand zones, trading plans with entry, targets and stop loss, and the latest crypto news.";
+
 export const metadata: Metadata = {
+  title,
+  description,
   alternates: { canonical: "https://coinsecret.io/" },
+  openGraph: { title, description, type: "website", url: "/", images: ["/og.png"] },
+  twitter: { card: "summary_large_image", title, description, images: ["/og.png"] },
 };
 
 /**

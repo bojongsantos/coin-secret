@@ -1,15 +1,14 @@
 "use client";
 
-import { PeriodOptions, billingNote } from "@/presentation/features/pricing/period-options";
+import { PlanChooser, freeActionClass, proActionClass } from "@/presentation/features/pricing/period-options";
 import { PublicLinks } from "@/presentation/features/legal/public-links";
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Loader2 } from "lucide-react";
+import { ArrowRight, Check, CircleCheck, ListFilter, Loader2 } from "lucide-react";
 import { PLAN_CAPABILITIES } from "@/core/domain/access/plan-catalog";
 import {
   type BillingQuote,
-  formatMoney,
   type BillingPeriod,
 } from "@/core/domain/billing/plans";
 import type { SubscriptionPlan } from "@/core/domain/identity";
@@ -32,66 +31,10 @@ function qualifier(t: Translate, value: string | true, fallback: string): string
   return key ? t(key) : fallback;
 }
 
-function PlanCard({
-  name,
-  blurb,
-  price,
-  note,
-  rows,
-  column,
-  action,
-  featured,
-}: {
-  name: string;
-  blurb: string;
-  price: string;
-  note?: string;
-  rows: Array<{ id: string; name: string; value: string | true }>;
-  column: "free" | "pro";
-  action: React.ReactNode;
-  featured?: boolean;
-}) {
-  const { t } = useT();
-  return (
-    <section
-      className={`cs-card cs-plan-card flex flex-col p-5 ${
-        featured ? "cs-plan-pro" : ""
-      }`}
-    >
-      <p className="text-[13px] font-semibold text-muted">{name}</p>
-      <p className="mt-3 flex flex-wrap items-baseline">
-        <span className="text-[clamp(26px,4vw,42px)] font-bold leading-none tracking-tight">{price}</span>
-        {featured && <span className="text-[14px] font-medium text-muted-2">{t("pricing.perMonth")}</span>}
-      </p>
-      {note && <p className="mt-1.5 text-[11.5px] text-muted-2">{note}</p>}
-      <p className="mt-3 text-[12.5px] leading-relaxed text-muted">{blurb}</p>
-
-      <p className="mt-10 text-[12.5px] font-semibold">{t("pricing.included")}</p>
-      <ul className="mt-3 flex-1 space-y-2.5">
-        {rows.map((row) => (
-          <li key={row.id} className="flex items-start gap-2.5 text-[12.5px] leading-snug text-muted">
-            <Check
-              className={`mt-0.5 size-3.5 shrink-0 ${column === "pro" ? "text-accent-blue" : "text-positive"}`}
-              aria-hidden
-            />
-            <span>
-              {row.name}
-              {row.value !== true && (
-                <span className="ml-1 font-semibold text-foreground">({row.value})</span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-7">{action}</div>
-    </section>
-  );
-}
-
 export function PricingModule({ initialPeriod, authenticated, plan, periodEnd, quotes }: PricingModuleProps) {
   const { t, locale } = useT();
   const [period, setPeriod] = useState<BillingPeriod>(initialPeriod);
+  const [differencesOnly, setDifferencesOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,6 +44,7 @@ export function PricingModule({ initialPeriod, authenticated, plan, periodEnd, q
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: "Asia/Jakarta",
   });
 
   const rows = PLAN_CAPABILITIES.map((capability) => {
@@ -140,127 +84,115 @@ export function PricingModule({ initialPeriod, authenticated, plan, periodEnd, q
   }
 
   return (
-    <div className="cs-panel p-3 sm:p-8 xl:p-12">
-      <Reveal as="header" stagger className="mx-auto max-w-2xl text-center">
-        <h1 className="cs-heading-gradient text-balance text-[28px] font-bold leading-tight tracking-tight sm:text-[34px]">
-          {t("pricing.headlineA")}
-          <br />
-          <span>{t("pricing.headlineB")}</span>
-        </h1>
-        <p className="mx-auto mt-4 max-w-xl text-[13px] leading-relaxed text-muted">
-          {t("pricing.subhead")}
-        </p>
-      </Reveal>
+    <div className="cs-panel px-3 py-6 sm:p-6 xl:p-9">
+      <div className="mx-auto max-w-6xl">
+        <Reveal as="header" className="text-center">
+          <h1 className="text-balance text-[clamp(1.625rem,3.5vw,2.25rem)] font-bold leading-tight tracking-tight">
+            {t("pricing.title")}
+          </h1>
+          <p className="mx-auto mt-2 max-w-xl text-pretty text-sm leading-relaxed text-muted">
+            {t("pricing.subhead")}
+          </p>
+        </Reveal>
 
-      <PeriodOptions period={period} quotes={quotes} onSelect={setPeriod} disabled={loading} />
-
-      <Reveal stagger className="mt-10 grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
-        <PlanCard
-          name={t("common.free")}
-          blurb={t("pricing.freeBlurb")}
-          price={formatMoney(0)}
-          rows={rows.map((row) => ({ id: row.id, name: row.name, value: row.free }))}
-          column="free"
-          action={
+        <PlanChooser
+          period={period}
+          quotes={quotes}
+          disabled={loading}
+          onSelect={next => {
+            setPeriod(next);
+            setError(null);
+          }}
+          freeAction={
             authenticated ? (
-              <p className="rounded-xl border border-border bg-surface-2 px-4 py-2.5 text-center text-[12.5px] font-semibold text-muted">
+              <p className="rounded-xl border border-border bg-surface-2 px-4 py-3 text-center text-sm font-semibold text-muted">
                 {isPro ? t("pricing.includedInPro") : t("pricing.currentPlan")}
               </p>
             ) : (
-              <Link
-                href="/register"
-                className="block rounded-xl border border-border px-4 py-2.5 text-center text-[13px] font-bold transition-colors hover:border-border-strong"
-              >
+              <Link href="/register" className={freeActionClass}>
                 {t("pricing.startFree")}
               </Link>
             )
           }
-        />
-
-        <PlanCard
-          featured
-          name={t("common.pro")}
-          blurb={t("pricing.proBlurb")}
-          price={quote ? formatMoney(quote.perMonth) : "—"}
-          note={billingNote(t, period, quote)}
-          rows={rows.map((row) => ({ id: row.id, name: row.name, value: row.pro }))}
-          column="pro"
-          action={
-            !authenticated ? (
-              <Link
-                href={"/login?next=" + encodeURIComponent("/pricing?period=" + period)}
-                className="block rounded-xl bg-gradient-to-r from-accent-blue to-accent px-4 py-2.5 text-center text-[13px] font-bold text-white transition-opacity hover:opacity-90"
-              >
-                {t("pricing.signInToSubscribe")}
-              </Link>
-            ) : isPro ? (
-              <div className="rounded-xl border border-positive/30 bg-positive/10 px-4 py-2.5 text-center">
-                <p className="text-[12.5px] font-bold text-positive">{t("pricing.proActive")}</p>
+          proAction={
+            isPro ? (
+              <div className="flex flex-wrap items-center justify-center gap-x-2 rounded-xl border border-positive/30 bg-positive/10 px-3 py-3">
+                <p className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
+                  <CircleCheck className="size-4 text-positive" aria-hidden />{t("pricing.proActive")}
+                </p>
                 {periodEnd && (
-                  <p className="mt-0.5 text-[11.5px] text-muted">
+                  <p className="text-[13px] text-muted">
                     {t("pricing.activeUntil", { date: dateFormatter.format(new Date(periodEnd)) })}
                   </p>
                 )}
               </div>
+            ) : !quote ? (
+              <Link href="/support" className={freeActionClass}>{t("pricing.support")}</Link>
+            ) : !authenticated ? (
+              <Link href={"/login?next=" + encodeURIComponent("/pricing?period=" + period)} className={proActionClass}>
+                {t("pricing.signInToSubscribe")} <ArrowRight className="size-4 shrink-0" aria-hidden />
+              </Link>
             ) : (
               <button
                 type="button"
                 onClick={() => void checkout()}
-                disabled={loading || !quote}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-accent-blue to-accent px-4 py-2.5 text-[13px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                disabled={loading}
+                aria-label={t("pricing.subscribe")}
+                aria-busy={loading}
+                className={proActionClass}
               >
-                {loading && <Loader2 className="size-4 animate-spin" />}
-                {t("pricing.subscribe")}
+                {loading
+                  ? <Loader2 className="size-5 animate-spin" aria-hidden />
+                  : <>{t("pricing.subscribe")} <ArrowRight className="size-4" aria-hidden /></>}
               </button>
             )
           }
         />
-      </Reveal>
-      {error && <p className="mt-3 text-center text-[12px] text-negative">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-center text-sm text-negative">{error}</p>}
 
-      <Reveal as="section" className="mt-12">
-        <h2 id="comparison" className="scroll-mt-28 text-[15px] font-semibold">{t("pricing.comparison")}</h2>
-        <div className="mt-4 overflow-hidden rounded-2xl border border-border">
-          <table className="w-full table-fixed text-left [overflow-wrap:anywhere] sm:table-auto max-sm:[&_tr>*:not(:first-child)]:text-center max-sm:[&_svg]:mx-auto">
-            <thead className="bg-gradient-to-r from-[#38569f] to-accent-blue text-white">
-              <tr className="text-[12px] font-semibold">
-                <th scope="col" className="px-1.5 py-3 sm:px-5 sm:py-3.5">
-                  {t("pricing.benefits")}
-                </th>
-                <th scope="col" className="w-[26%] sm:w-32 px-1.5 py-3 sm:px-5 sm:py-3.5">
-                  {t("common.free")}
-                </th>
-                <th scope="col" className="w-[26%] sm:w-32 px-1.5 py-3 sm:px-5 sm:py-3.5">
-                  {t("common.pro")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-t border-border bg-surface">
-                  <td className="px-1.5 py-3 sm:px-5 sm:py-3.5 text-[12.5px]">{row.name}</td>
-                  <td className="px-1.5 py-3 sm:px-5 sm:py-3.5">
-                    {row.free === true ? (
-                      <Check className="size-4 text-positive" aria-label={t("pricing.included")} />
-                    ) : (
-                      <span className="text-[12.5px] text-muted">{row.free}</span>
-                    )}
-                  </td>
-                  <td className="px-1.5 py-3 sm:px-5 sm:py-3.5">
-                    {row.pro === true ? (
-                      <Check className="size-4 text-positive" aria-label={t("pricing.included")} />
-                    ) : (
-                      <span className="text-[12.5px] font-semibold text-foreground">{row.pro}</span>
-                    )}
-                  </td>
+        <Reveal as="section" className="mt-8">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="comparison" className="scroll-mt-28 text-xl font-bold">{t("pricing.comparison")}</h2>
+            <button
+              type="button"
+              aria-pressed={differencesOnly}
+              onClick={() => setDifferencesOnly(value => !value)}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-[13px] font-semibold transition-colors hover:border-accent-blue/60 aria-pressed:border-accent-blue aria-pressed:bg-accent-blue/15"
+            >
+              <ListFilter className="size-4" aria-hidden />{t("pricing.differences")}
+            </button>
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-border">
+            <table aria-labelledby="comparison" className="w-full table-fixed text-center text-[13px] [overflow-wrap:anywhere] sm:text-sm [&_th]:px-1 [&_th]:py-3 [&_td]:px-1 [&_td]:py-3 sm:[&_th]:px-4 sm:[&_td]:px-4">
+              <thead className="bg-surface-3">
+                <tr>
+                  <th scope="col" className="w-[44%] text-left">{t("pricing.benefits")}</th>
+                  <th scope="col">{t("common.free")}</th>
+                  <th scope="col" className="bg-accent-blue/10">{t("common.pro")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Reveal>
-
-      <footer><PublicLinks /></footer>
+              </thead>
+              <tbody>
+                {rows.filter(row => !differencesOnly || row.free !== row.pro).map(row => (
+                  <tr key={row.id} className="border-t border-border bg-surface transition-colors hover:bg-surface-2">
+                    <th scope="row" className="text-left font-medium">{row.name}</th>
+                    {(["free", "pro"] as const).map(tier => (
+                      <td key={tier} className={tier === "pro" ? "bg-accent-blue/5 font-semibold" : "text-muted"}>
+                        {row[tier] === true ? (
+                          <>
+                            <Check className="mx-auto size-4 text-positive" aria-hidden />
+                            <span className="sr-only">{t("pricing.included")}</span>
+                          </>
+                        ) : row[tier]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Reveal>
+        <footer><PublicLinks /></footer>
+      </div>
     </div>
   );
 }

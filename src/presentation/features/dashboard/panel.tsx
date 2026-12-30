@@ -43,7 +43,7 @@ export function Panel({
 }) {
   const { t } = useT();
   return (
-    <section className="cs-panel p-4 sm:p-5">
+    <section className="cs-panel min-w-0 p-3 sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2.5 text-[20px] font-bold tracking-tight sm:text-[22px]">
           {icon}
@@ -54,10 +54,12 @@ export function Panel({
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
-            className="cs-primary inline-flex h-10 sm:h-8 shrink-0 items-center gap-2 rounded-lg px-3 text-[11px] font-semibold text-white disabled:opacity-50"
+            title={t("common.refresh")}
+            aria-busy={Boolean(refreshing)}
+            className="cs-icon-button"
           >
             {refreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-            <span className="max-sm:sr-only">{t("common.refresh")}</span>
+            <span className="sr-only">{t("common.refresh")}</span>
           </button>
         )}
       </div>

@@ -30,7 +30,8 @@ export function CoinIcon({ symbol, size = 28 }: { symbol: string; size?: number 
           alt={`${base} logo`}
           width={size}
           height={size}
-          className="size-full object-cover"
+          quality={90}
+          className="size-full object-contain"
           onError={() => setFailure({ base, index: index + 1 })}
         />
       ) : (

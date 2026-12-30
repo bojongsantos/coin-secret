@@ -26,7 +26,7 @@ export function ScannerModule() {
           className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-accent to-accent-blue px-3.5 py-2 text-[12px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-          {loading ? "Scanning…" : t("admin.scanNow")}
+          <span className={loading ? "sr-only" : ""}>{t("admin.scanNow")}</span>
         </button>
       </div>
 

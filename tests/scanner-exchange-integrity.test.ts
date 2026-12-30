@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { ActiveSetup, ActiveSetupPort } from "@/core/application/ports/active-setup-port";
 import type { MarketDataPort, MarketDataSource } from "@/core/application/ports/market-data-port";
 import { runSdScan, validLimitSide } from "@/core/application/scanner/supply-demand-scan-service";
-import { runScanner } from "@/core/application/scanner/scanner-service";
+import { runScanner, scannerFromBoard } from "@/core/application/scanner/scanner-service";
 import type { Candle, MarketTicker } from "@/core/domain/models";
 
 function tape(seed = 26, count = 400): Candle[] {
@@ -249,6 +249,39 @@ test("an active legacy plan cannot suppress new Bitunix sibling windows", async 
   }
   const unpublished = await runScanner(gateway([bitunix, legacy]), ["BTCUSDT"], store());
   assert.deepEqual(unpublished.opportunities, []);
+});
+
+test("scanner uses the published slots, masks unverified prices and enforces the preview cap", async () => {
+  const result = await runSdScan(gateway([source("binance", 100)]), ["BTCUSDT"]);
+  const original = [...result.demand, ...result.supply][0];
+  assert.ok(original);
+  const plan = { ...original, exchange: "bitunix" as const, confidence: 48, lastPrice: 101 };
+  const pending = { ...plan, timeframe: "4H" as const, lastPrice: undefined, verificationPending: true as const };
+  const hits = [{ ...plan, timeframe: "1H" as const }, { ...plan, timeframe: "15m" as const }, pending,
+    { ...plan, symbol: "OTHERUSDT", base: "OTHER", confidence: 99 }];
+  const board = {
+    stale: true, refreshing: true,
+    result: { ...result, demand: hits.filter(h => h.direction === "long"), supply: hits.filter(h => h.direction === "short"),
+      errors: ["BTCUSDT: 4H candles unavailable", "OTHERUSDT: missing"] },
+  };
+  const scan = scannerFromBoard(board, ["BTCUSDT"], true);
+  assert.equal(scan.total, 3);
+  assert.equal(scan.scannedAt, result.scannedAt);
+  assert.ok(scan.stale && scan.refreshing);
+  assert.equal(new Set(scan.opportunities.map(o => o.signature)).size, 3);
+  assert.equal(scan.opportunities[0].pair.price, 101);
+  assert.deepEqual(scan.opportunities[0].sparkline, [], "never use a Binance graph with a Bitunix price");
+  const last = scan.opportunities[2];
+  assert.equal(last.timeframe, "4H");
+  assert.ok(last.verificationPending);
+  assert.equal(last.status, undefined);
+  assert.equal(last.entry, undefined);
+  assert.equal(last.pair.price, null);
+  assert.equal(last.pair.change24h, null);
+  const guest = scannerFromBoard(board, ["BTCUSDT"], false);
+  assert.equal(guest.total, 3);
+  assert.deepEqual(guest.opportunities, scan.opportunities.slice(0, 2));
+  assert.deepEqual(guest.errors, ["BTCUSDT: 4H candles unavailable"]);
 });
 
 test("a 15m fetch failure after warmup cannot drop independent 1H or 4H plans", async () => {

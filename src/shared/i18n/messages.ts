@@ -375,8 +375,8 @@ export const MESSAGES = {
   // ----------------------------------------------------------------- scanner
   "scanner.title": { id: "Market Scanner", en: "Market Scanner" },
   "scanner.subtitle": {
-    id: "Setup live di seluruh papan, diurutkan berdasarkan confidence.",
-    en: "Live setups across the whole board, ordered by confidence.",
+    id: "Urutan berdasarkan confidence. Grafik kecil menampilkan pergerakan harga 24 jam.",
+    en: "Sorted by confidence. Mini charts show the past 24 hours.",
   },
 
   // -------------------------------------------------------------------- auth

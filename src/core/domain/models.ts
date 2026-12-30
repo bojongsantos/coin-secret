@@ -119,8 +119,9 @@ export interface AnalysisResult {
 
 export interface ScannerOpportunity {
   signature?: string;
+  verificationPending?: boolean;
   rank: number;
-  pair: PairSummary;
+  pair: Omit<PairSummary, "price" | "change24h"> & { price: number | null; change24h: number | null };
   confidence: number;
   pattern: string;
   timeframe: Timeframe;

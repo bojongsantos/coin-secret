@@ -4,6 +4,7 @@ import type { ScannerOpportunity } from "@/core/domain/models";
 import { CoinIcon } from "@/presentation/ui/coin-icon";
 import { Sparkline } from "@/presentation/ui/sparkline";
 import { Badge } from "@/presentation/ui/badge";
+import { useT } from "@/presentation/hooks/use-translate";
 import { formatPrice } from "@/shared/lib/format";
 
 interface OpportunityCardProps {
@@ -11,6 +12,7 @@ interface OpportunityCardProps {
 }
 
 export function OpportunityCard({ data }: OpportunityCardProps) {
+  const { t } = useT();
   const long = data.setup === "long";
   const trendUp = long;
   const TrendIcon = trendUp ? TrendingUp : TrendingDown;
@@ -40,11 +42,11 @@ export function OpportunityCard({ data }: OpportunityCardProps) {
           <TrendIcon className="size-4" style={{ color: trendColor }} />
         </div>
         <div className="mt-1 flex items-center gap-2 text-xs">
-          <span className="text-muted-2">${formatPrice(data.pair.price)}</span>
-          <span className={data.pair.change24h >= 0 ? "text-positive" : "text-negative"}>
+          <span className="text-muted-2">{data.pair.price === null ? "—" : "$" + formatPrice(data.pair.price)}</span>
+          {data.pair.change24h !== null && <span className={data.pair.change24h >= 0 ? "text-positive" : "text-negative"}>
             {data.pair.change24h >= 0 ? "+" : ""}
             {data.pair.change24h.toFixed(2)}%
-          </span>
+          </span>}
         </div>
       </div>
 
@@ -55,7 +57,9 @@ export function OpportunityCard({ data }: OpportunityCardProps) {
         </Badge>
       </div>
 
-      {data.status && (
+      {data.verificationPending ? (
+        <div className="-mt-1"><Badge tone="warning" className="text-xs">{t("signals.verifying")}</Badge></div>
+      ) : data.status && (
         <div className="-mt-1">
           <Badge tone={data.status === "Running" || data.status === "Target 1 reached" || data.status === "Target 2 reached" ? "positive" : data.status === "Filled" ? "blue" : data.status === "Limit Order" ? "warning" : "neutral"} className="text-xs">
             {data.status}

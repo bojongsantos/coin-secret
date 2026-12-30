@@ -8,14 +8,17 @@ import { usePlan } from "@/presentation/features/access/plan-provider";
 import { usePollingRead } from "@/presentation/hooks/use-polling-read";
 import { ReadFailure, responseReadFailure } from "@/shared/lib/read-failure";
 
-export interface SignalsApiPayload {
+interface ScanTiming {
+  /** Local deadline based on the responding server's clock. */
+  expiresAt?: number;
+  expired?: boolean;
+}
+
+export interface SignalsApiPayload extends ScanTiming {
   result: SdScanResult;
   top: TopSetup[];
   stale?: boolean;
   refreshing?: boolean;
-  /** Local deadline based on the responding server's clock. */
-  expiresAt?: number;
-  expired?: boolean;
 }
 
 const SCAN_REFRESH_MS = 60_000;
@@ -29,7 +32,6 @@ function scanUpdatedAt(data: ScanResult | SignalsApiPayload): string {
 }
 
 function scanRefreshDelay(data: ScanResult | SignalsApiPayload): number {
-  if (!("result" in data)) return SCAN_REFRESH_MS;
   return data.refreshing ? 5_000 : 15_000;
 }
 
@@ -53,13 +55,11 @@ async function postScan<T extends ScanResult | SignalsApiPayload>(path: string, 
         (payload.stale === undefined || typeof payload.stale === "boolean") &&
         (payload.refreshing === undefined || typeof payload.refreshing === "boolean"));
   if (!valid) throw new ReadFailure(`${label} returned an unreadable response. Please refresh.`);
-  if (path === "/api/signals") {
-    const serverTime = Date.parse(response.headers.get("date") ?? "");
-    const now = Date.now();
-    const elapsed = Math.max(0, (Number.isFinite(serverTime) ? serverTime : now) - Date.parse(result.scannedAt));
-    payload.expiresAt = now + OPPORTUNITY_MAX_AGE_MS - elapsed;
-    payload.expired = elapsed >= OPPORTUNITY_MAX_AGE_MS;
-  }
+  const serverTime = Date.parse(response.headers.get("date") ?? "");
+  const now = Date.now();
+  const elapsed = Math.max(0, (Number.isFinite(serverTime) ? serverTime : now) - Date.parse(result.scannedAt));
+  payload.expiresAt = now + OPPORTUNITY_MAX_AGE_MS - elapsed;
+  payload.expired = elapsed >= OPPORTUNITY_MAX_AGE_MS;
   return payload as T;
 }
 
@@ -72,10 +72,10 @@ function usePollingScan<T extends ScanResult | SignalsApiPayload>(path: string, 
   const state = usePollingRead<T>({
     enabled, accessKey, invalidateEvent: AUTH_STATE_CHANGED_EVENT,
     label: path === "/api/scanner" ? "Scanner" : "Signals", refreshMs: SCAN_REFRESH_MS,
-    retainOnError: path === "/api/signals",
+    retainOnError: true,
     read, updatedAt: scanUpdatedAt, refreshDelay: scanRefreshDelay,
   });
-  const data: ScanResult | SignalsApiPayload | null = state.data;
+  const board: ((ScanResult | SignalsApiPayload) & ScanTiming) | null = state.data;
   const refreshSignals = state.refresh;
   useEffect(() => {
     if (path !== "/api/signals" || !enabled) return;
@@ -83,7 +83,6 @@ function usePollingScan<T extends ScanResult | SignalsApiPayload>(path: string, 
     window.addEventListener("coinsecret:signals-refresh", refresh);
     return () => window.removeEventListener("coinsecret:signals-refresh", refresh);
   }, [path, enabled, refreshSignals]);
-  const board = data && "result" in data ? data : null;
   // An offline browser can keep the previous board indefinitely. Suppress
   // actionable highlights at expiry even when no further polls complete.
   const [expiredAt, setExpiredAt] = useState<number | null>(null);
@@ -114,12 +113,13 @@ export function useDashboardSignals() {
 }
 
 export function useScanner() {
-  const { data, loading, error, lastUpdated, stale, refresh } = usePollingScan<ScanResult>("/api/scanner");
+  const { data, loading, error, lastUpdated, stale, expired, refresh } = usePollingScan<ScanResult>("/api/scanner");
+  const rows = data?.opportunities ?? [];
   return {
-    opportunities: data?.opportunities ?? [],
+    opportunities: expired ? rows.map(row => ({ ...row, verificationPending: true, status: undefined })) : rows,
     total: data?.total ?? 0,
     loading,
-    error: error ?? (data?.errors.length ? `${data.errors.length} symbols could not be updated. Please refresh.` : null),
+    error,
     lastRun: data?.scannedAt ?? null,
     lastUpdated, stale, refresh,
   };

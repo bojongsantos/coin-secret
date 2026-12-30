@@ -686,6 +686,7 @@ function pollingHook(path: string, hookName: string, payload: unknown) {
     "@/infrastructure/auth/auth-client": { AUTH_STATE_CHANGED_EVENT: "coinsecret:auth-state-changed" },
   });
   type View = {
+    opportunities?: { status?: string; verificationPending?: boolean }[];
     context?: unknown; sentiment?: unknown; result?: unknown; top?: unknown[];
     loading: boolean; error: string | null; lastUpdated: string | null; stale: boolean; refresh(): void;
   };
@@ -719,6 +720,25 @@ function pollingHook(path: string, hookName: string, payload: unknown) {
 const settlePolling = () => new Promise<void>((resolve) => setImmediate(resolve));
 const marketPayload = { context: { btc: { value: "80K" } }, sentiment: { score: 71 }, fetchedAt: "2026-10-05T00:00:00Z" };
 const signalsPayload = { result: { demand: [{ symbol: "BTCUSDT" }], supply: [], demandTotal: 1, supplyTotal: 0, errors: [], scannedAt: "2026-10-05T00:00:00Z" }, top: [] };
+
+test("scanner keeps cards through a transient error and withholds old trade statuses", async () => {
+  const payload = { opportunities: [{ status: "Running" }], total: 1, errors: [], scannedAt: new Date().toISOString() };
+  const harness = pollingHook("src/presentation/hooks/use-scanner.ts", "useScanner", payload);
+  harness.runTimer(); await settlePolling();
+  assert.equal(harness.render().opportunities?.[0].status, "Running");
+  harness.mode.status = 503;
+  harness.runTimer(); await settlePolling();
+  assert.equal(harness.render().opportunities?.length, 1);
+  assert.equal(harness.render().stale, true);
+  harness.mode.status = 200;
+  harness.mode.payload = { ...payload, scannedAt: "2000-01-01T00:00:00Z" };
+  harness.runTimer(); await settlePolling();
+  const old = harness.render();
+  assert.equal(old.opportunities?.[0].verificationPending, true);
+  assert.equal(old.opportunities?.[0].status, undefined);
+  assert.equal(old.stale, true);
+  harness.unmount();
+});
 
 test("a stored board stays visible and labelled stale while polling for a background scan", async () => {
   const harness = pollingHook("src/presentation/hooks/use-scanner.ts", "useDashboardSignals", { ...signalsPayload, stale: true, refreshing: true });

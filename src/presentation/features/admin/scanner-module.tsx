@@ -8,7 +8,7 @@ import { useT } from "@/presentation/hooks/use-translate";
 
 export function ScannerModule() {
   const { t } = useT();
-  const { opportunities, loading, error, lastRun, refresh } = useScanner();
+  const { opportunities, loading, error, stale, lastRun, refresh } = useScanner();
 
   return (
     <div className="flex flex-col gap-5 p-6">
@@ -36,6 +36,7 @@ export function ScannerModule() {
         </p>
       )}
 
+      {stale && <p role="status" className="text-sm text-warning">{t("data.stale")}</p>}
       {error && (
         <div className="rounded-lg border border-negative/30 bg-negative/10 px-4 py-3 text-[12px] text-negative">
           {error}
@@ -48,31 +49,32 @@ export function ScannerModule() {
             <Loader2 className="size-5 animate-spin" />
           </div>
         )}
-        {!loading && opportunities.length === 0 && (
+        {!loading && !error && !stale && opportunities.length === 0 && (
           <div className="px-4 py-8 text-center text-[12px] text-muted-2">
             Belum ada hasil scan.
           </div>
         )}
         {opportunities.map((o) => (
-          <div key={o.pair.symbol} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+          <div key={o.signature ?? `${o.pair.symbol}|${o.timeframe}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
             <span className="w-8 text-[11px] font-semibold tabular-nums text-muted-2">#{o.rank}</span>
-            <span className="w-24 text-[13px] font-bold">{o.pair.symbol}</span>
+            <span className="min-w-28 break-all text-[13px] font-bold">{o.pair.symbol} {o.timeframe}</span>
+            {o.verificationPending && <Badge tone="warning">{t("signals.verifying")}</Badge>}
             <span className="w-40 truncate text-[12px] text-foreground">{o.pattern}</span>
             <Badge tone={o.setup === "long" ? "positive" : "negative"} className="uppercase">
               {o.setup}
             </Badge>
             <span className="flex-1" />
             <span className="hidden text-[11px] text-muted-2 md:inline">
-              ${formatPrice(o.pair.price)}
+              {o.pair.price === null ? "—" : "$" + formatPrice(o.pair.price)}
             </span>
-            <span
+            {o.pair.change24h !== null && <span
               className={`hidden text-[11px] font-semibold tabular-nums md:inline ${
                 o.pair.change24h >= 0 ? "text-positive" : "text-negative"
               }`}
             >
               {o.pair.change24h >= 0 ? "+" : ""}
               {o.pair.change24h.toFixed(2)}%
-            </span>
+            </span>}
             <span className="w-16 rounded-md border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-accent-2">
               {o.confidence}%
             </span>

@@ -13,10 +13,11 @@ interface ScannerViewProps {
   data: ScannerOpportunity[];
   total?: number;
   loading?: boolean;
+  unavailable?: boolean;
   onRun?: () => void;
 }
 
-export function ScannerView({ data, total = data.length, loading, onRun }: ScannerViewProps) {
+export function ScannerView({ data, total = data.length, loading, unavailable, onRun }: ScannerViewProps) {
   const { t } = useT();
   const { canAccess } = usePlan();
   const extended = canAccess("scannerExtended");
@@ -27,12 +28,12 @@ export function ScannerView({ data, total = data.length, loading, onRun }: Scann
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="flex items-center gap-2 text-[16px] font-bold">
+          <h1 className="flex items-center gap-2 text-xl font-bold">
             <Radar className="size-4.5 text-accent-2" />
             {t("scanner.title")}
-          </h2>
-          <p className="mt-0.5 text-[12px] text-muted">
-            {t("zones.setupCount", { count: total })}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {(loading || unavailable) && !total ? null : t("zones.setupCount", { count: total })}
           </p>
         </div>
         <button
@@ -45,7 +46,8 @@ export function ScannerView({ data, total = data.length, loading, onRun }: Scann
         </button>
       </div>
 
-      {data.length === 0 && !loading && (
+      {data.length > 0 && <p className="text-sm text-muted">{t("scanner.subtitle")}</p>}
+      {data.length === 0 && !loading && !unavailable && (
         <div className="rounded-lg border border-border bg-surface-2 px-4 py-6 text-center text-[12px] text-muted-2">
           {t("dashboard.noSetups")}
         </div>

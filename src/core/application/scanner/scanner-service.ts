@@ -3,6 +3,8 @@ import type { MarketDataPort } from "@/core/application/ports/market-data-port";
 import { extendPublishedHistory, createTickerBatches, loadMarketSnapshot, sourcesForMarketData } from "@/core/application/market-data/source-selection";
 import { verifiedHistory } from "@/core/application/market-data/verified-history";
 import { validLimitSide } from "@/core/application/scanner/supply-demand-scan-service";
+import type { PublishedBoard } from "@/core/application/scanner/published-board-service";
+import { visibleSignalsFor } from "@/core/domain/analysis/signal-display";
 import { setupSignature } from "@/core/domain/analysis/setup-signature";
 import { createScanCache } from "@/core/application/scanner/scan-cache";
 import { emaSeries, rsiSeries } from "@/core/domain/analysis/analysis-engine";
@@ -18,10 +20,48 @@ import { mapConcurrent } from "@/shared/lib/async";
 const SCAN_TIMEFRAME: Timeframe = "15m";
 
 export interface ScanResult {
+  stale?: boolean;
+  refreshing?: boolean;
   opportunities: ScannerOpportunity[];
   total: number;
   scannedAt: string;
   errors: string[];
+}
+
+/** The default scanner is a different view of the published signals, not a second price replay. */
+export function scannerFromBoard(board: PublishedBoard, symbols: readonly string[], extended: boolean): ScanResult {
+  const { result } = board;
+  const allowed = new Set(symbols);
+  const market = new Map(result.market.map(row => [row.symbol, row]));
+  const { demand, supply } = visibleSignalsFor(result, true);
+  const sorted = [...demand, ...supply].filter(hit => allowed.has(hit.symbol))
+    .sort((a, b) => Number(!!a.verificationPending) - Number(!!b.verificationPending) || b.confidence - a.confidence);
+  const opportunities = (extended ? sorted : sorted.slice(0, 2)).map((hit, index): ScannerOpportunity => {
+    const row = market.get(hit.symbol);
+    // A pinned plan can be on another market. Never fill a missing quote from that market.
+    const summary = hit.exchange && row?.exchange === hit.exchange ? row : undefined;
+    const price = hit.lastPrice ?? summary?.price ?? null;
+    const verificationPending = hit.verificationPending || price === null;
+    return {
+      signature: setupSignature(hit), rank: index + 1, timeframe: hit.timeframe,
+      verificationPending,
+      pair: {
+        symbol: hit.symbol, base: hit.base, name: hit.base, quote: "USDT", price,
+        change24h: hit.lastPrice !== undefined ? hit.change24h : summary?.change24h ?? null,
+      },
+      confidence: hit.confidence, setup: hit.direction,
+      pattern: hit.zoneType === "demand" ? "Demand Zone" : "Supply Zone",
+      sparkline: summary?.sparkline ?? [],
+      ...(verificationPending ? {} : {
+        status: hit.status, entry: hit.entry, zoneTop: hit.zoneTop, zoneBottom: hit.zoneBottom,
+      }),
+    };
+  });
+  return {
+    opportunities, total: sorted.length, scannedAt: result.scannedAt,
+    stale: board.stale, refreshing: board.refreshing,
+    errors: result.errors.filter(message => allowed.has(message.split(":", 1)[0])),
+  };
 }
 
 function sparkline(candles: { close: number }[], points = 14): number[] {

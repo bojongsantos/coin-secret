@@ -12,11 +12,12 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const symbol = query.get("symbol") ?? "";
   const timeframe = query.get("timeframe");
+  const includeTicker = query.get("includeTicker") === "1";
   const limit = Number(query.get("limit") ?? 200);
   const startTime = Number(query.get("startTime") ?? 0);
   const endTime = Number(query.get("endTime") ?? Date.now());
   const interval = isTimeframe(timeframe) ? TIMEFRAME_SECONDS[timeframe] * 1_000 : 0;
-  if (!isValidBinanceSymbol(symbol) || (timeframe !== null && !isTimeframe(timeframe))
+  if (!isValidBinanceSymbol(symbol) || ((timeframe !== null || includeTicker) && !isTimeframe(timeframe))
     || !Number.isSafeInteger(limit) || limit < 1 || limit > 1_000
     || !Number.isSafeInteger(startTime) || !Number.isSafeInteger(endTime)
     || startTime < 0 || endTime < startTime || endTime > Date.now() + Math.max(interval, 60_000)) {
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     if (isTimeframe(timeframe)) {
       const barStart = Math.floor(Date.now() / interval) * interval;
       const includeLive = startTime <= barStart && endTime >= barStart;
-      const [closed, live] = await Promise.all([
+      const [closed, live, ticker] = await Promise.all([
         startTime < barStart
           ? bitunixMarketData.fetchKlines({
             symbol, timeframe, limit, signal,
@@ -39,11 +40,17 @@ export async function GET(request: Request) {
           })
           : Promise.resolve([]),
         includeLive ? readBitunixLiveCandle(symbol, timeframe) : Promise.resolve(undefined),
+        includeTicker ? bitunixMarketData.fetchTicker24h(symbol, signal) : undefined,
       ]);
       const bars = live && live.time * 1_000 === barStart
         ? [...closed.filter((bar) => bar.time < live.time), live].slice(-limit)
         : closed;
-      return Response.json(bars, { headers: { "Cache-Control": "public, s-maxage=2, max-age=1" } });
+      if (includeTicker && (!bars.length || ticker?.symbol !== symbol)) {
+        throw new Error("Incomplete Bitunix chart snapshot");
+      }
+      return Response.json(includeTicker ? { candles: bars, ticker } : bars, {
+        headers: { "Cache-Control": "public, s-maxage=2, max-age=1" },
+      });
     }
     const data = await bitunixMarketData.fetchTicker24h(symbol, signal);
     return Response.json(data, { headers: { "Cache-Control": "public, s-maxage=5, max-age=2" } });

@@ -9,6 +9,8 @@ import * as lifecycle from "@/core/domain/analysis/setup-lifecycle";
 import { translate } from "@/shared/i18n/messages";
 import * as failures from "@/shared/lib/read-failure";
 import * as sourceSelection from "@/core/application/market-data/source-selection";
+import type { MarketDataPort } from "@/core/application/ports/market-data-port";
+import type { Timeframe } from "@/core/domain/models";
 import * as exchanges from "@/core/domain/market/exchange";
 import * as timeframes from "@/core/domain/market/timeframe";
 import { marketFallback } from "@/config/market-fallbacks";
@@ -389,7 +391,8 @@ function chartHarness(options: { available?: boolean; deferKlines?: boolean } = 
     "@/core/application/market-data/source-selection": sourceSelection,
     "@/core/application/market-data/live-recovery": {
       hasCandleGap: () => false,
-      recoverRecentCandles: (provider: { fetchKlines: (query: unknown) => Promise<unknown> }, symbol: string, timeframe: string, _last: number, _now: number, signal: AbortSignal) => provider.fetchKlines({ symbol, timeframe, limit: 2, signal }),
+      recoverLiveSnapshot: (provider: MarketDataPort, symbol: string, timeframe: Timeframe, _last: number, _now: number, signal: AbortSignal) =>
+        sourceSelection.readMarketWindow(provider, { symbol, timeframe, limit: 2, signal }),
     },
     "@/infrastructure/market-data/market-data-provider": { marketDataSources: [{ exchange: "binance", marketData: {
       fetchTicker24h: async () => {
@@ -445,7 +448,8 @@ function chartHarness(options: { available?: boolean; deferKlines?: boolean } = 
     timers,
   };
 }
-async function flush() { for (let i = 0; i < 12; i++) await Promise.resolve(); }
+// Drain the full promise chain without assuming a fixed number of adapter awaits.
+async function flush() { await new Promise<void>(resolve => setImmediate(resolve)); }
 
 test("a dashboard without a selected setup never starts the arbitrary BTC chart", async () => {
   const harness = chartHarness();

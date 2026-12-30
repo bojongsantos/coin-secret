@@ -77,6 +77,18 @@ export async function fetchPublishedCandles(
   return base ? extendPublishedHistory(source, query, recent, base) : recent;
 }
 
+/** Wait for both reads before moving to another venue or starting another poll. */
+export async function readMarketWindow(market: MarketDataPort, query: KlineQuery, batchedTicker?: MarketTicker) {
+  if (!batchedTicker && market.fetchChartSnapshot) return market.fetchChartSnapshot(query);
+  const [candles, ticker] = await Promise.allSettled([
+    market.fetchKlines(query),
+    batchedTicker ? Promise.resolve(batchedTicker) : market.fetchTicker24h(query.symbol, query.signal),
+  ]);
+  if (candles.status === "rejected") throw candles.reason;
+  if (ticker.status === "rejected") throw ticker.reason;
+  return { candles: candles.value, ticker: ticker.value };
+}
+
 /** A failed half is discarded; the next exchange supplies both halves again. */
 export async function loadMarketSnapshot(
   sources: readonly MarketDataSource[],
@@ -102,16 +114,12 @@ export async function loadMarketSnapshot(
       if (source.exchange !== null) continue;
     }
     query.signal?.throwIfAborted();
-    const batchedTicker = batch?.get(query.symbol);
-    const [candles, ticker] = await Promise.allSettled([
-      source.marketData.fetchKlines(query),
-      batchedTicker
-        ? Promise.resolve(batchedTicker)
-        : source.marketData.fetchTicker24h(query.symbol, query.signal),
-    ]);
-    query.signal?.throwIfAborted();
-    if (candles.status === "fulfilled" && candles.value.length > 0 && ticker.status === "fulfilled") {
-      return { ...source, candles: candles.value, ticker: ticker.value };
+    try {
+      const { candles, ticker } = await readMarketWindow(source.marketData, query, batch?.get(query.symbol));
+      query.signal?.throwIfAborted();
+      if (candles.length > 0) return { ...source, candles, ticker };
+    } catch {
+      query.signal?.throwIfAborted();
     }
   }
   throw new Error(pinnedExchange ? `${pinnedExchange} market data unavailable` : "Chart market data unavailable");

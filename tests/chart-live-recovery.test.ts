@@ -26,12 +26,17 @@ const published = (symbol: string, timeframe: Timeframe = "15m", exchange: "bina
 
 test("recovery pages every missed interval beyond the exchange's 1000-row limit", async () => {
   const queries: KlineQuery[] = [];
-  const marketData = { fetchKlines: async (query: KlineQuery) => {
-    queries.push(query);
-    const first = query.startTime! / 1000;
-    return Array.from({ length: query.limit! }, (_, index) => candle(first + index * 900));
-  } } as MarketDataPort;
-  const rows = await recovery.recoverRecentCandles(marketData, "ZECUSDT", "15m", 900, 900 * 2501);
+  const marketData: MarketDataPort = {
+    fetchTicker24h: async () => ticker("ZECUSDT"),
+    fetchTickers24h: async () => assert.fail("Unexpected batch"),
+    fetchKlines: async (query: KlineQuery) => {
+      queries.push(query);
+      const first = query.startTime! / 1000;
+      return Array.from({ length: query.limit! }, (_, index) => candle(first + index * 900));
+    },
+  };
+  const { candles: rows, ticker: latest } = await recovery.recoverLiveSnapshot(marketData, "ZECUSDT", "15m", 900, 900 * 2501);
+  assert.equal(latest.symbol, "ZECUSDT");
   assert.equal(rows.length, 2501);
   assert.deepEqual(queries.map((query) => query.limit), [1000, 1000, 501]);
   assert.equal(recovery.hasCandleGap(rows, "15m"), false);
@@ -39,10 +44,14 @@ test("recovery pages every missed interval beyond the exchange's 1000-row limit"
 });
 
 test("missing recovery bars never become a supposedly complete lifecycle tape", async () => {
-  const marketData = { fetchKlines: async () => [candle(900), candle(2700)] } as unknown as MarketDataPort;
-  await assert.rejects(recovery.recoverRecentCandles(marketData, "ZECUSDT", "15m", 900, 2700), /missing candle/);
+  const marketData: MarketDataPort = {
+    fetchTicker24h: async () => ticker("ZECUSDT"),
+    fetchTickers24h: async () => assert.fail("Unexpected batch"),
+    fetchKlines: async () => [candle(900), candle(2700)],
+  };
+  await assert.rejects(recovery.recoverLiveSnapshot(marketData, "ZECUSDT", "15m", 900, 2700), /missing candle/);
   const controller = new AbortController(); controller.abort(new Error("cancelled"));
-  await assert.rejects(recovery.recoverRecentCandles(marketData, "ZECUSDT", "15m", 900, 2700, controller.signal), /cancelled/);
+  await assert.rejects(recovery.recoverLiveSnapshot(marketData, "ZECUSDT", "15m", 900, 2700, controller.signal), /cancelled/);
 });
 
 function deferred<T>() {

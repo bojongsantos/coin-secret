@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MarketDataPort } from "@/core/application/ports/market-data-port";
 import { loadMarketSnapshot } from "@/core/application/market-data/source-selection";
-import { hasCandleGap, recoverRecentCandles } from "@/core/application/market-data/live-recovery";
+import { hasCandleGap, recoverLiveSnapshot } from "@/core/application/market-data/live-recovery";
 import {
   fetchListingTime,
   loadHistory,
@@ -545,14 +545,9 @@ export function useLiveAnalysis(
         // Refresh the last closed bar too: a socket can open the next bar
         // after its final previous-bar message was lost.
         const recoveryStart = gapIndex > 0 ? recent[gapIndex - 1].time : (recent.at(-2)?.time ?? last.time);
-        const reads = await Promise.allSettled([
-          selectedData.fetchTicker24h(symbol, controller.signal),
-          recoverRecentCandles(selectedData, symbol, timeframe, recoveryStart, Math.max(last.time, Math.floor(Date.now() / 1_000)), controller.signal),
-        ] as const);
-        if (reads[0].status === "rejected") throw reads[0].reason;
-        if (reads[1].status === "rejected") throw reads[1].reason;
-        const latestTicker = reads[0].value;
-        const latest = reads[1].value;
+        const { candles: latest, ticker: latestTicker } = await recoverLiveSnapshot(
+          selectedData, symbol, timeframe, recoveryStart, Math.max(last.time, Math.floor(Date.now() / 1_000)), controller.signal,
+        );
         if (cancelled) return;
         let next = applyRecentCandles(recent, latest);
         for (const candle of pollingCandles) next = upsertLatestCandle(next, candle);

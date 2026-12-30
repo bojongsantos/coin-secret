@@ -23,6 +23,8 @@ export interface MarketDataPort {
   prepareSignals?(symbols: string[]): Promise<ReadonlySet<string>>;
   /** Named alternatives, used to choose one complete snapshot rather than mix requests. */
   sources?: readonly MarketDataSource[];
+  /** Read the chart window and its ticker in one round trip when supported. */
+  fetchChartSnapshot?(query: KlineQuery): Promise<{ candles: Candle[]; ticker: MarketTicker }>;
   fetchKlines(query: KlineQuery): Promise<Candle[]>;
   fetchTicker24h(symbol: string, signal?: AbortSignal): Promise<MarketTicker>;
   fetchTickers24h(symbols: string[], signal?: AbortSignal): Promise<MarketTicker[]>;

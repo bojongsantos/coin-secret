@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { ImageConfigContext } from "next/dist/shared/lib/image-config-context.shared-runtime";
 import { imageConfigDefault } from "next/dist/shared/lib/image-config";
-import nextConfig from "../next.config";
+import { nextConfig } from "./hosted-next-config";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BILLING_PERIODS, billingQuote, formatMoney, type BillingPeriod } from "@/core/domain/billing/plans";
 import { PLAN_CAPABILITIES } from "@/core/domain/access/plan-catalog";

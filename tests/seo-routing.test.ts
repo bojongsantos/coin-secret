@@ -1,12 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import type { NextConfig } from "next";
-import { createRequire } from "node:module";
-
-// The hosting build wraps next.config.ts as CommonJS. Test both module shapes.
-const configModule = createRequire(import.meta.url)("../next.config.ts");
-const nextConfig: NextConfig = configModule.default ?? configModule;
+import { nextConfig } from "./hosted-next-config";
 
 test("www permanently redirects to the canonical host", async () => {
   const redirects = await nextConfig.redirects?.();

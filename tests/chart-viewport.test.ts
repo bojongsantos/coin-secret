@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import type { AutoscaleInfoProvider } from "lightweight-charts";
 import { chartCandleUpdates } from "@/presentation/features/analysis/chart-updates";
 import { TIMEFRAMES, TIMEFRAME_SECONDS } from "@/core/domain/market/timeframe";
 import type { Candle } from "@/core/domain/models";
@@ -17,6 +18,8 @@ function harness() {
   let visible: Range = { from: 0, to: 0 };
   let rangeListener: ((value: Range) => void) | undefined;
   let automatic = true;
+  let tradeAccess = true;
+  let scaleProvider: AutoscaleInfoProvider | undefined;
   let manualPriceRanges = 0;
   let overlaySeries = 0;
   let pendingFollow = false;
@@ -37,17 +40,21 @@ function harness() {
   const timeScale = {
     applyOptions() {},
     getVisibleLogicalRange: () => ({ ...visible }),
+    getVisibleRange: () => ({
+      from: candles[0].time + visible.from * 900, to: candles[0].time + visible.to * 900,
+    }),
     setVisibleLogicalRange: setRange,
     width: () => 700,
     subscribeVisibleLogicalRangeChange(callback: (value: Range) => void) { rangeListener = callback; },
     scrollToRealTime() { pendingFollow = true; },
   };
   const chart = {
-    addSeries(kind: symbol) {
-      if (kind !== candleKind) overlaySeries++;
+    addSeries(kind: symbol, options: { autoscaleInfoProvider?: AutoscaleInfoProvider }) {
+      if (kind === candleKind) scaleProvider = options.autoscaleInfoProvider;
+      else overlaySeries++;
       return {
         kind, setData() {}, update() {}, applyOptions() {},
-        removePriceLine() {}, createPriceLine: () => ({}),
+        removePriceLine() {}, createPriceLine: (options: { price: number }) => ({ options: () => options }),
       };
     },
     removeSeries(series: { kind: symbol }) {
@@ -99,7 +106,7 @@ function harness() {
     "@/core/domain/market/timeframe": { TIMEFRAMES, TIMEFRAME_SECONDS },
     "@/presentation/features/analysis/share-image": {},
     "@/shared/lib/format": { formatPrice: () => "100" },
-    "@/presentation/features/access/plan-provider": { usePlan: () => ({ canAccess: () => true }) },
+    "@/presentation/features/access/plan-provider": { usePlan: () => ({ canAccess: () => tradeAccess }) },
     "@/presentation/hooks/use-ui-preference": { useTheme: () => ({ theme: "dark" }) },
     "@/presentation/hooks/use-translate": { useT: () => ({ locale: "en", t: () => "" }) },
     "@/presentation/ui/coin-icon": {},
@@ -134,6 +141,12 @@ function harness() {
     for (const effect of effects.splice(0)) effect();
   };
   return { render, props, pan: setRange, range: () => visible,
+    setTradeAccess: (allowed: boolean) => { tradeAccess = allowed; },
+    scale: () => {
+      const base = { priceRange: { minValue: 140, maxValue: 151 }, margins: { above: 6, below: 8 } };
+      const result = scaleProvider ? scaleProvider(() => base) : base;
+      return [result?.priceRange?.minValue, result?.priceRange?.maxValue, result?.margins?.above, result?.margins?.below];
+    },
     pendingFollow: () => pendingFollow,
     grow: (mode: "append" | "prepend") => {
       const edge = mode === "append" ? candles.at(-1) : candles[0];
@@ -150,6 +163,28 @@ test("new chart views keep automatic price scaling so historical candles remain 
   page.render();
   assert.equal(page.autoScale(), true);
   assert.equal(page.manualPriceRanges(), 0);
+});
+
+test("live autoscale includes long and short targets and stops, preserving candle range and history", () => {
+  const page = harness();
+  const plan = (prices: number[]) => prices.map((price, i) => ({ id: ["entry", "target-1", "target-2", "sl"][i], price }));
+  page.props.levels = plan([148, 168, 188, 128]);
+  page.render();
+  assert.deepEqual(page.scale(), [128, 188, 6, 8]);
+  const live = page.range();
+  page.pan({ from: 100, to: 180 });
+  assert.deepEqual(page.scale(), [140, 151, 6, 8]);
+  page.pan(live);
+  page.props.levels = plan([149, 138, 127, 160]);
+  page.render();
+  assert.deepEqual(page.scale(), [127, 160, 6, 8]);
+  page.setTradeAccess(false);
+  page.render();
+  assert.deepEqual(page.scale(), [140, 151, 6, 8]);
+  page.setTradeAccess(true);
+  page.props.levels = plan([146, 145, 144, 147]);
+  page.render();
+  assert.deepEqual(page.scale(), [140, 151, 6, 8]);
 });
 
 test("live overlay rebuilds preserve the reader's historical viewport", () => {

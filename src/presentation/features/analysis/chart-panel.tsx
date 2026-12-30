@@ -10,6 +10,7 @@ import {
   CrosshairMode,
   LineSeries,
   LineStyle,
+  type AutoscaleInfo,
   type IChartApi,
   type IPanePrimitive,
   type IPrimitivePaneView,
@@ -296,6 +297,24 @@ export function ChartPanel({
       priceLineColor: "#4f7cff",
       priceLineStyle: 3,
       priceFormat: { type: "price", precision, minMove: 10 ** -precision },
+      // Lightweight Charts excludes custom price lines from its candle range.
+      // Include only the lines actually drawn for this viewer, and let history
+      // scale to its own candles once the latest bar has scrolled out of view.
+      autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
+        const info = original();
+        if (!info?.priceRange || !priceLineRef.current.length) return info;
+        const latest = liveCandlesRef.current.at(-1);
+        const end = chart.timeScale().getVisibleRange()?.to;
+        if (!latest || typeof end !== "number" || end < latest.time) return info;
+        const prices = priceLineRef.current.map((line) => line.options().price);
+        return {
+          ...info,
+          priceRange: {
+            minValue: Math.min(info.priceRange.minValue, ...prices),
+            maxValue: Math.max(info.priceRange.maxValue, ...prices),
+          },
+        };
+      },
     });
     candleSeriesRef.current = candles;
 

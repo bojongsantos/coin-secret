@@ -12,7 +12,7 @@ export function PasswordField({ className = "", ...props }: Props) {
 
   return (
     <div className="relative">
-      <input {...props} type={revealed ? "text" : "password"} className={`${className} pr-12`} />
+      <input {...props} type={revealed ? "text" : "password"} className={`${className} block pr-12`} />
       <button
         type="button"
         aria-label={t("auth.holdToViewPassword")}

@@ -1,7 +1,7 @@
 const REQUEST_TIMEOUT_MS = 8_000;
 const RETRY_DELAYS_MS = [250, 750];
 
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
     const abort = () => {

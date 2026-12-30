@@ -23,6 +23,7 @@ function harness() {
   let manualPriceRanges = 0;
   let overlaySeries = 0;
   let pendingFollow = false;
+  let liveBadge = false;
   const candleKind = Symbol("candles");
   const container = { clientWidth: 700, clientHeight: 420 };
   const timeOptions = { barSpacing: 7, timeVisible: true };
@@ -91,6 +92,7 @@ function harness() {
     },
   };
   const jsx = (type: unknown, props: Record<string, unknown>) => {
+    if (type === "span" && Array.isArray(props.children) && props.children.includes("Live")) liveBadge = true;
     if (props.ref && typeof props.ref === "object" && "current" in props.ref) props.ref.current = container;
     return { type, props };
   };
@@ -137,10 +139,11 @@ function harness() {
   };
   const render = () => {
     cursor = 0;
+    liveBadge = false;
     api.ChartPanel(props);
     for (const effect of effects.splice(0)) effect();
   };
-  return { render, props, pan: setRange, range: () => visible,
+  return { render, props, pan: setRange, range: () => visible, liveBadge: () => liveBadge,
     setTradeAccess: (allowed: boolean) => { tradeAccess = allowed; },
     scale: () => {
       const base = { priceRange: { minValue: 140, maxValue: 151 }, margins: { above: 6, below: 8 } };
@@ -157,6 +160,27 @@ function harness() {
     lockPriceScale: () => priceScale.setVisibleRange(),
     autoScale: () => automatic, manualPriceRanges: () => manualPriceRanges };
 }
+
+test("only healthy streams and polls with the current displayed candle can show Live", () => {
+  const page = harness();
+  const latest = (page.props.data as { candles: Candle[] }).candles.at(-1)!;
+  page.props.lastUpdated = new Date((latest.time + 10) * 1000).toISOString();
+  for (const state of ["live", "delayed", "polling", "reconnecting"]) {
+    page.props.connectionState = state;
+    page.render();
+    assert.equal(page.liveBadge(), state === "live" || state === "polling");
+  }
+  page.props.connectionState = "polling";
+  page.props.lastUpdated = new Date((latest.time + 900) * 1000).toISOString();
+  page.render();
+  assert.equal(page.liveBadge(), false);
+  page.grow("append");
+  page.render();
+  assert.equal(page.liveBadge(), true);
+  page.props.lastUpdated = null;
+  page.render();
+  assert.equal(page.liveBadge(), false);
+});
 
 test("new chart views keep automatic price scaling so historical candles remain visible", () => {
   const page = harness();

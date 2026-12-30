@@ -76,6 +76,8 @@ export function AnalysisClient({
           <Reveal className="cs-panel p-4 sm:p-5">
             <AnalysisView
               data={analysis}
+              connectionState={connectionState}
+              lastUpdated={lastUpdated}
               timeframe={timeframe}
               onTimeframeChange={(next) => {
                 setChosen(true);

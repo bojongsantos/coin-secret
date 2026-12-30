@@ -458,7 +458,8 @@ export function useLiveAnalysis(
         selectedExchange = snapshot.exchange;
         setExchange(selectedExchange);
         recent = snapshot.candles;
-        contiguous = !hasCandleGap(recent, timeframe);
+        // A closed-only window can be gap-free while its live bar is missing.
+        contiguous = !hasCandleGap(recent, timeframe) && recent.at(-1)?.time === currentBarTime();
         invalidate();
         ticker = snapshot.ticker;
         observeQuote(ticker.lastPrice);

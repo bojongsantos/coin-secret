@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 
 import type { HistoryRange } from "@/core/application/market-data/history-plan";
 import type { AnalysisResult, Timeframe } from "@/core/domain/models";
-import type { HistoryState } from "@/presentation/hooks/use-live-analysis";
+import type { HistoryState, LiveAnalysis } from "@/presentation/hooks/use-live-analysis";
 import { priceDecimals } from "@/shared/lib/format";
 import { composeShareImage } from "@/presentation/features/analysis/share-image";
 import { ChartPanel } from "@/presentation/features/analysis/chart-panel";
@@ -13,7 +13,7 @@ import { ReasoningCard } from "@/presentation/features/analysis/reasoning-card";
 import { useT } from "@/presentation/hooks/use-translate";
 import type { MessageKey } from "@/shared/i18n/messages";
 
-interface AnalysisViewProps {
+interface AnalysisViewProps extends Pick<LiveAnalysis, "connectionState" | "lastUpdated"> {
   data: AnalysisResult;
   dashboard?: boolean;
   timeframe: Timeframe;
@@ -41,6 +41,8 @@ const SHARE_LABEL: Record<ShareState, MessageKey> = {
  */
 export function AnalysisView({
   data,
+  connectionState,
+  lastUpdated,
   dashboard = false,
   timeframe,
   onTimeframeChange,
@@ -103,6 +105,8 @@ export function AnalysisView({
       <div className="cs-analysis-grid">
         <ChartPanel
           data={data.chartData}
+          connectionState={connectionState}
+          lastUpdated={lastUpdated}
           dashboard={dashboard}
           timeframe={timeframe}
           onTimeframeChange={onTimeframeChange}

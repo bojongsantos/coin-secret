@@ -144,6 +144,8 @@ export function DashboardClient() {
               <Reveal step={3}>
                 <AnalysisView
                   data={analysis}
+                  connectionState={connectionState}
+                  lastUpdated={lastUpdated}
                   dashboard
                   timeframe={timeframe}
                   onTimeframeChange={chooseTimeframe}

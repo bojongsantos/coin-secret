@@ -35,7 +35,7 @@ import { usePlan } from "@/presentation/features/access/plan-provider";
 import { useTheme } from "@/presentation/hooks/use-ui-preference";
 import { useT } from "@/presentation/hooks/use-translate";
 import { CoinIcon } from "@/presentation/ui/coin-icon";
-import type { HistoryState } from "@/presentation/hooks/use-live-analysis";
+import type { HistoryState, LiveAnalysis } from "@/presentation/hooks/use-live-analysis";
 import { chartCandleUpdates } from "./chart-updates";
 import { chartTimeFormatters } from "./chart-time";
 import styles from "./chart-panel.module.css";
@@ -128,7 +128,7 @@ class ZoneLabelPrimitive implements IPanePrimitive<Time> {
   }
 }
 
-interface ChartPanelProps {
+interface ChartPanelProps extends Pick<LiveAnalysis, "connectionState" | "lastUpdated"> {
   data: ChartData;
   dashboard?: boolean;
   timeframe: Timeframe;
@@ -192,6 +192,8 @@ const CHART_THEME = {
 
 export function ChartPanel({
   data,
+  connectionState,
+  lastUpdated,
   dashboard = false,
   timeframe,
   onTimeframeChange,
@@ -658,6 +660,13 @@ export function ChartPanel({
     }
   }, [levels, showTradeLevels]);
 
+  // A fresh quote can arrive before the chart repaints the next candle.
+  const latest = data.candles.at(-1);
+  const observedAt = lastUpdated ? Date.parse(lastUpdated) / 1000 : NaN;
+  const live = (connectionState === "live" || connectionState === "polling")
+    && Number.isFinite(price) && price > 0 && latest && latest.close > 0
+    && latest.time <= observedAt && observedAt < latest.time + TIMEFRAME_SECONDS[timeframe];
+
   // The routine hints were removed from the footer for a cleaner chart. Only
   // the truncated state still has something the reader must act on: history
   // stops short of what the range asked for, and scrolling loads more.
@@ -679,7 +688,7 @@ export function ChartPanel({
             {change24h >= 0 ? "+" : ""}
             {change24h.toFixed(2)}%
           </span>
-          {!dashboard && (
+          {!dashboard && live && (
             <span className="inline-flex items-center gap-1 rounded-full border border-positive/30 bg-positive/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-positive">
               <span className="relative flex size-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />

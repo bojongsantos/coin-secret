@@ -200,6 +200,24 @@ function hookHarness() {
   };
 }
 
+test("a fresh Bitunix ticker with only closed bars keeps the plan but waits for the current candle", async () => {
+  const h = hookHarness();
+  const plan = { ...published("ZECUSDT"), exchange: "bitunix" };
+  h.setPlan(plan);
+  const initial = h.deferCandles();
+  await h.flush();
+  initial.resolve([candle(1_799_998_200), candle(1_799_999_100)]);
+  await h.flush();
+  assert.equal(h.view().connectionState, "delayed");
+  assert.equal(h.view().lastUpdated, null);
+  assert.equal((h.engine.at(-1)?.setup as typeof plan).entry, plan.entry);
+  await h.advance(4_000);
+  assert.equal(h.view().connectionState, "polling");
+  await h.advance(400); // allow the throttled chart repaint
+  assert.equal(h.engine.at(-1)?.candles.at(-1)?.time, 1_800_000_000);
+  h.stop();
+});
+
 test("a held Bitunix setup waits for verification, then refreshes the same plan within 15 seconds", async () => {
   const h = hookHarness();
   const plan = { ...published("ZECUSDT"), exchange: "bitunix" };

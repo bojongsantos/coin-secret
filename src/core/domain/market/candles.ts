@@ -1,16 +1,21 @@
 import type { Candle } from "@/core/domain/models";
 
-export function isValidCandle(bar: Candle): boolean {
+/** Bitunix may carry the previous close as the next open across a gap.
+ * Keep the actual traded range intact. Widening it to the open fabricates touches.
+ * null is reserved for the leading edge of a fetched slice. Replay checks
+ * that edge against its predecessor before using it to decide an outcome. */
+export function isValidCandle(bar: Candle, previousClose?: number | null): boolean {
   return Number.isSafeInteger(bar.time) && [bar.open, bar.close, bar.low, bar.high, bar.volume].every(Number.isFinite)
-    && bar.volume >= 0 && bar.low > 0 && bar.low <= Math.min(bar.open, bar.close) && bar.high >= Math.max(bar.open, bar.close);
+    && bar.volume >= 0 && bar.open > 0 && bar.low > 0 && bar.low <= bar.close && bar.close <= bar.high
+    && ((bar.low <= bar.open && bar.open <= bar.high) || previousClose === null || bar.open === previousClose);
 }
 
 /** Expected closed candles, oldest first, through an exclusive epoch-second end. */
 export function isCompleteCandleWindow(
-  bars: readonly Candle[], count: number, step: number, end: number,
+  bars: readonly Candle[], count: number, step: number, end: number, previousClose: number | null = null,
 ): boolean {
   return bars.length === count && bars.every((bar, i) =>
-    bar.time === end - (count - i) * step && isValidCandle(bar));
+    bar.time === end - (count - i) * step && isValidCandle(bar, i ? bars[i - 1].close : previousClose));
 }
 
 /**

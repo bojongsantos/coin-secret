@@ -170,3 +170,18 @@ test("a retired base does not suppress a fresh overlapping signal", () => {
   assert.equal(setup?.status, "Limit Order");
   assert.ok(!detectSupplyDemand(tape, { ...options, canPublish: () => false }).setup);
 });
+
+test("a carried open cannot fill a limit across a gap or validate a mismatched price", () => {
+  const tail = [bar(start, 97, 99, 98, 104)];
+  const tape = appendVerifiedMinutes(before, tail, long, start);
+  assert.ok(tape);
+  assert.equal(traceSetupLifecycle(tape, long, 0, 98, start).status, "Missed");
+  assert.equal(appendVerifiedMinutes(before, [bar(start, 97, 99, 98, 105)], long, start), null);
+  assert.equal(appendVerifiedMinutes(before, [bar(start, 97, 99, 100, 104)], long, start), null);
+  const minutes = candles(start);
+  minutes[2] = bar(start + 120, 99, 103, 102, 104);
+  const coarse = [...before, aggregate(minutes)];
+  assert.ok(verifiedHistory(coarse, long, start, "15m", minutes));
+  minutes[2].open = 105;
+  assert.equal(verifiedHistory(coarse, long, start, "15m", minutes), null);
+});

@@ -79,7 +79,8 @@ export function appendVerifiedMinutes(
   const gap = tail[0].time - history[history.length - 1].time;
   // The prior window may itself have been expanded to minutes.
   if (gap !== 60 && !Object.values(TIMEFRAME_SECONDS).includes(gap)) return null;
-  if (tail.some((minute, i) => !isValidCandle(minute) || straddlesDecision(minute, plan, publishedAt)
+  if (tail.some((minute, i) => !isValidCandle(minute, i ? tail[i - 1].close : history[history.length - 1].close)
+    || straddlesDecision(minute, plan, publishedAt)
     || (i > 0 && minute.time - tail[i - 1].time !== 60))) return null;
   return unambiguous(history.concat(tail), plan, publishedAt);
 }
@@ -95,7 +96,7 @@ export function verifiedHistory(
   const step = TIMEFRAME_SECONDS[timeframe];
   if (!Number.isFinite(publishedAt) || !candles.length || candles[0].time > publishedAt) return null;
   if (candles.some((bar, index) => bar.time + step > publishedAt &&
-    (!isValidCandle(bar) || (index > 0 && bar.time - candles[index - 1].time !== step)))) return null;
+    (!isValidCandle(bar, candles[index - 1]?.close) || (index > 0 && bar.time - candles[index - 1].time !== step)))) return null;
 
   const windows = new Set(evidenceWindows(candles, plan, publishedAt, timeframe));
   if (!windows.size) return candles;
@@ -111,7 +112,7 @@ export function verifiedHistory(
     let low = Infinity;
     for (let time = bar.time; time < bar.time + step; time += 60) {
       const minute = byTime.get(time);
-      if (!minute || !isValidCandle(minute)) return null;
+      if (!minute || !isValidCandle(minute, tape.at(-1)?.close)) return null;
       if (time === bar.time && minute.open !== bar.open) return null;
       if (time + 60 === bar.time + step && minute.close !== bar.close) return null;
       if (straddlesDecision(minute, plan, publishedAt)) return null;

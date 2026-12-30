@@ -98,10 +98,10 @@ function toTicker(row: Fields, symbol: string): MarketTicker {
   };
 }
 
-async function readKlines(query: KlineQuery, limit: number, interval = intervals[query.timeframe]): Promise<Candle[]> {
+async function readKlines(query: KlineQuery, limit: number, interval = intervals[query.timeframe], closedBefore?: number): Promise<Candle[]> {
   const scale = priceScale(query.symbol);
   const candles = new Map<number, Candle>();
-  let endTime = query.endTime === undefined ? undefined : Math.floor(query.endTime) + 1;
+  let endTime = query.endTime === undefined ? closedBefore : Math.floor(query.endTime) + 1;
   while (candles.size < limit) {
     const params = new URLSearchParams({
       symbol: contractSymbol(query.symbol),
@@ -154,14 +154,21 @@ export async function fetchBitunixKlines(query: KlineQuery): Promise<Candle[]> {
     const elapsed = bucket - cached.bucket;
     if (elapsed === 0) return cached.candles.slice(-limit);
     if (elapsed > 0 && elapsed < pageSize) {
-      const updated = await readKlines(query, elapsed + 1);
+      const updated = await readKlines(query, elapsed + 1, undefined, bucket * step);
       const previous = cached.candles.at(-1);
       if (previous && updated[0]?.time === previous.time && updated.length === elapsed + 1) {
         candles = [...cached.candles.slice(0, -1), ...updated].slice(-cached.candles.length);
       }
     }
   }
-  candles ??= await readKlines(query, limit);
+  // Larger replay requests can reuse the verified recent window instead
+  // of fetching the entire tape again inside the database transaction.
+  if (cached && cached.bucket === bucket && cached.candles.length < limit) {
+    const older = await readKlines(query, limit - cached.candles.length, undefined, cached.candles[0].time * 1000);
+    const extended = older.concat(cached.candles);
+    if (isCompleteCandleWindow(extended, limit, step / 1000, bucket * step / 1000)) candles = extended;
+  }
+  candles ??= await readKlines(query, limit, undefined, bucket * step);
 
   // Market updates can land while a shorter window is being fetched.
   // A concurrent narrow or stale response cannot evict a better cached read.
@@ -210,7 +217,7 @@ export async function fetchBitunixMinutes(symbol: string, start: number, end: nu
   const suffix = await readKlines({
     symbol, timeframe: "15m", startTime: (start + offset * 60) * 1000, endTime: end * 1000 - 1, signal,
   }, count - offset, "1m");
-  if (!isCompleteCandleWindow(suffix, count - offset, 60, end)) return [];
+  if (!isCompleteCandleWindow(suffix, count - offset, 60, end, cached?.at(-1)?.close)) return [];
   const bars = cached ? cached.concat(suffix) : suffix;
   const latest = minuteWindows.get(key);
   if (!latest && minuteWindows.size >= 768) minuteWindows.delete(minuteWindows.keys().next().value!);

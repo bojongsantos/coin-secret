@@ -131,3 +131,29 @@ test("new orders respect Bitunix contract precision, mapped multipliers and stri
   assert.equal(orderLevels("short", 100, 150.1, 1), null);
   assert.equal(orderLevels("long", 100, 100, 2), null);
 });
+
+test("Bitunix accepts a carried close across a gap without widening traded prices or reloading the full tape", async t => {
+  t.mock.method(Date, "now", () => end * 1000 + 120_000);
+  const limits: number[] = [];
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    const p = new URL(input).searchParams;
+    const until = Number(p.get("endTime"));
+    const count = Number(p.get("limit"));
+    limits.push(count);
+    const data = rows(count, until, 900_000);
+    if (limits.length === 1) {
+      assert.equal(until, end * 1000);
+      Object.assign(data[2], { close: "48140.6", high: "48200" });
+      Object.assign(data[1], { open: "48140.6", low: "48144.9", high: "48228", close: "48176.8" });
+      Object.assign(data[0], { open: "48176.8", low: "48100", high: "48173", close: "48150" });
+    } else assert.equal(until, (end - 3 * 900) * 1000);
+    return Response.json({ code: 0, data });
+  });
+  const q = { symbol: "BTCUSDT", timeframe: "15m" as const, limit: 3 };
+  const tape = await fetchBitunixKlines(q);
+  assert.equal(tape[1].low, 48144.9);
+  assert.equal(tape[2].high, 48173);
+  assert.deepEqual(await fetchBitunixKlines(q), tape);
+  assert.deepEqual((await fetchBitunixKlines({ ...q, limit: 5 })).slice(-3), tape);
+  assert.deepEqual(limits, [3, 2]);
+});

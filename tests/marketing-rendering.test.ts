@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
+import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { ImageConfigContext } from "next/dist/shared/lib/image-config-context.shared-runtime";
 import { imageConfigDefault } from "next/dist/shared/lib/image-config";
 import { nextConfig } from "./hosted-next-config";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BILLING_PERIODS, billingQuote, formatMoney, type BillingPeriod } from "@/core/domain/billing/plans";
 import { PLAN_CAPABILITIES } from "@/core/domain/access/plan-catalog";
+import { Sparkline } from "@/presentation/ui/sparkline";
+import { PlanProvider } from "@/presentation/features/access/plan-provider";
+import { buildConviction } from "@/core/domain/analysis/conviction";
+import { ConvictionScoreCard } from "@/presentation/widgets/right-rail/conviction-score-card";
 import { SetupPreview } from "@/presentation/features/landing/setup-preview";
 import { PricingModule } from "@/presentation/features/pricing/pricing-module";
 
@@ -63,4 +68,30 @@ test("only Free members with a configured quote see a checkout control", () => {
   assert.doesNotMatch(unavailable, subscribe);
   assert.doesNotMatch(unavailable, /Save \d+%/);
   assert.match(unavailable, /Contact us/);
+});
+
+test("published confidence shows the recorded score without guessed component points", () => {
+  const data = buildConviction({ confidence: 84, narrowness: 0, strength: "tested", touches: 1 });
+  const html = renderToStaticMarkup(createElement(
+    AppRouterContext.Provider,
+    { value: {} as AppRouterInstance },
+    createElement(PlanProvider, null, createElement(ConvictionScoreCard, { data, loading: false })),
+  ));
+  assert.match(html, />84</);
+  assert.match(html, /Zone Quality/);
+  assert.doesNotMatch(html, />(?:\+0|\+8|-5|\+42)</);
+});
+
+test("scanner charts fit their cards and each gradient belongs to its own chart", () => {
+  const html = renderToStaticMarkup(createElement("div", null,
+    createElement(Sparkline, { data: [1, 1], stroke: "var(--color-positive)" }),
+    createElement(Sparkline, { data: [1, 2], stroke: "var(--color-positive)" }),
+  ));
+  assert.equal(html.match(/width="100%"/g)?.length, 2);
+  assert.equal(html.match(/preserveAspectRatio="none"/g)?.length, 2);
+  const ids = [...html.matchAll(/linearGradient id="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(ids).size, 2);
+  for (const id of ids) assert.ok(html.includes(`fill="url(#${id})"`));
+  assert.ok(html.includes('points="2.0,16.0 94.0,16.0"'));
+  assert.doesNotMatch(html, /NaN|Infinity/);
 });

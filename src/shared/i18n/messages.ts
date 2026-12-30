@@ -549,20 +549,20 @@ export const MESSAGES = {
   "conviction.touchPenalty": { id: "Penalti Sentuhan", en: "Touch Penalty" },
   "conviction.baseScore": { id: "Skor Dasar", en: "Base Score" },
   "conviction.quality": {
-    id: "Rasio kerapatan zona terhadap volatilitas pasar. Semakin sempit, semakin akurat sebagai level entry.",
-    en: "How tight the zone is against the market's volatility. The narrower it is, the sharper it works as an entry level.",
+    id: "Semakin sempit zona dibandingkan rentang rata-rata candle, semakin tinggi poinnya, hingga 26 poin.",
+    en: "Narrower zones relative to the average candle range earn more points, up to 26.",
   },
   "conviction.freshness": {
-    id: "Status integritas zona. Fresh: belum diuji. Tested: sudah retested. Broken: harga telah menembus.",
-    en: "Whether the zone is still intact. Fresh: never tested. Tested: revisited. Broken: price has gone through it.",
+    id: "Zona yang belum diuji mendapat 22 poin. Zona yang sudah diuji mendapat 8 poin. Zona yang ditembus tidak mendapat poin tambahan.",
+    en: "An untouched zone earns 22 points, a tested zone earns 8, and a broken zone earns none.",
   },
   "conviction.touches": {
     id: "Pengurangan skor akibat retest zona. Setiap sentuhan mengurangi 5 poin.",
     en: "What retests take off the score. Each touch costs 5 points.",
   },
   "conviction.base": {
-    id: "Skor dasar yang diberikan pada setiap zona yang berhasil terdeteksi dan tervalidasi.",
-    en: "The starting score every detected and validated zone is given.",
+    id: "Setiap zona dimulai dengan 42 poin sebelum penyesuaian.",
+    en: "Each zone starts with 42 points before adjustments.",
   },
 
   // ------------------------------------------------------------ error states

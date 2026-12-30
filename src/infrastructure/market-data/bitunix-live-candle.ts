@@ -6,7 +6,8 @@ const intervals = { "15m": "15min", "1H": "60min", "4H": "4h", "1D": "1day" } as
 type Reader = () => Promise<Candle | undefined>;
 const readers = new Map<string, Reader>();
 
-/** Share the live subscription between chart polls. A closed candle or a
+/** The caller checks carried opens against the adjacent REST close before publication.
+ * Share the live subscription between chart polls. A closed candle or a
  * ticker alone cannot reconstruct the high/low of the forming interval. */
 export function readBitunixLiveCandle(symbol: string, timeframe: Timeframe): Promise<Candle | undefined> {
   const key = `${symbol}:${timeframe}`;
@@ -72,7 +73,7 @@ export function readBitunixLiveCandle(symbol: string, timeframe: Timeframe): Pro
       if (time !== bucket(Date.now()) || Number(ts) < lastTimestamp) return;
       const [open, high, low, close, volume] = [data.o, data.h, data.l, data.c, data.b].map(Number);
       if (![open, high, low, close, volume].every(Number.isFinite)
-        || low <= 0 || high < Math.max(open, close) || low > Math.min(open, close) || volume < 0) return;
+        || open <= 0 || low <= 0 || high < close || low > close || volume < 0) return;
       receivedAt = Date.now();
       lastTimestamp = Number(ts);
       latest = { time, open: open / scale, high: high / scale, low: low / scale, close: close / scale, volume: volume * scale };

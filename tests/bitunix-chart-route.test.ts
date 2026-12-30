@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as limits from "@/core/application/rate-limit/fixed-window";
 import * as symbols from "@/core/domain/market/symbol";
+import * as candles from "@/core/domain/market/candles";
 import * as timeframes from "@/core/domain/market/timeframe";
 
 const route = ts.transpileModule(readFileSync("src/app/api/market/bitunix/route.ts", "utf8"), {
@@ -12,20 +13,21 @@ const route = ts.transpileModule(readFileSync("src/app/api/market/bitunix/route.
 }).outputText;
 const ticker = { symbol: "CFXUSDT", lastPrice: 7 };
 const closed = { time: 900, close: 6 };
-const live = { time: 1800, close: 7 };
+const live = { time: 1800, open: 7, high: 8, low: 6.5, close: 7, volume: 50 };
 const snapshot = "&timeframe=15m&includeTicker=1";
 
-function setup(failure?: "candles" | "ticker" | "empty") {
+function setup(failure?: "candles" | "ticker" | "empty", current = live, previous = closed) {
   const signals: AbortSignal[] = [];
   const dependencies: Record<string, unknown> = {
     "@/core/application/rate-limit/fixed-window": limits,
     "@/core/domain/market/symbol": symbols,
     "@/core/domain/market/timeframe": timeframes,
+    "@/core/domain/market/candles": candles,
     "@/infrastructure/market-data/bitunix-client": { bitunixMarketData: {
       async fetchKlines({ signal }: { signal: AbortSignal }) {
         signals.push(signal);
         if (failure === "candles") throw new Error("candles failed");
-        return failure === "empty" ? [] : [closed];
+        return failure === "empty" ? [] : [previous];
       },
       async fetchTicker24h(symbol: string, signal: AbortSignal) {
         signals.push(signal);
@@ -35,7 +37,7 @@ function setup(failure?: "candles" | "ticker" | "empty") {
       },
     } },
     "@/infrastructure/market-data/bitunix-live-candle": {
-      readBitunixLiveCandle: async () => failure === "empty" ? undefined : live,
+      readBitunixLiveCandle: async () => failure === "empty" ? undefined : current,
     },
     "@/shared/server/http": {
       getRequestIp: () => "127.0.0.1",
@@ -83,4 +85,20 @@ test("snapshot requires a valid timeframe and never returns partial data", async
     assert.equal(result.headers.get("cache-control"), "no-store");
     assert.deepEqual(await result.json(), { error: "Bitunix market data unavailable" });
   }
+});
+
+test("a gap on the live chart requires the exact preceding close without widening the traded range", async () => {
+  for (const bar of [{ ...live, open: 6 }, { ...live, open: 6, high: 5.9, low: 5.7, close: 5.8 }]) {
+    const { get } = setup(undefined, bar);
+    assert.deepEqual((await (await get(snapshot)).json()).candles, [closed, bar]);
+  }
+  const gap = { ...live, open: 6 };
+  for (const previous of [{ ...closed, close: 5.99 }, { ...closed, time: 0 }]) {
+    const { get } = setup(undefined, gap, previous);
+    assert.deepEqual((await (await get(snapshot)).json()).candles, [previous]);
+  }
+  const { get } = setup(undefined, { ...gap, close: 9 });
+  assert.deepEqual((await (await get(snapshot)).json()).candles, [closed]);
+  const onlyLive = setup(undefined, gap);
+  assert.equal((await onlyLive.get(snapshot + "&startTime=1800000")).status, 503);
 });

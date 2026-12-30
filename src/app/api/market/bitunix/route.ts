@@ -1,5 +1,6 @@
 import { createFixedWindowLimiter } from "@/core/application/rate-limit/fixed-window";
 import { isValidBinanceSymbol } from "@/core/domain/market/symbol";
+import { isValidCandle } from "@/core/domain/market/candles";
 import { isTimeframe, TIMEFRAME_SECONDS } from "@/core/domain/market/timeframe";
 import { bitunixMarketData } from "@/infrastructure/market-data/bitunix-client";
 import { readBitunixLiveCandle } from "@/infrastructure/market-data/bitunix-live-candle";
@@ -42,9 +43,13 @@ export async function GET(request: Request) {
         includeLive ? readBitunixLiveCandle(symbol, timeframe) : Promise.resolve(undefined),
         includeTicker ? bitunixMarketData.fetchTicker24h(symbol, signal) : undefined,
       ]);
-      const bars = live && live.time * 1_000 === barStart
-        ? [...closed.filter((bar) => bar.time < live.time), live].slice(-limit)
-        : closed;
+      const history = includeLive ? closed.filter(bar => bar.time * 1_000 < barStart) : closed;
+      const previous = history.at(-1);
+      const previousClose = previous && previous.time * 1_000 === barStart - interval ? previous.close : undefined;
+      // Keep the traded range intact, even when the venue carries the previous close across a gap.
+      const bars = live && live.time * 1_000 === barStart && isValidCandle(live, previousClose)
+        ? [...history, live].slice(-limit)
+        : history;
       if (includeTicker && (!bars.length || ticker?.symbol !== symbol)) {
         throw new Error("Incomplete Bitunix chart snapshot");
       }

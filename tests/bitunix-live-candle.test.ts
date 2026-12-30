@@ -12,8 +12,8 @@ test("chart polls share an active Bitunix stream without carrying old bars into 
     constructor() { super(); sockets.push(this); }
     send(value: string) { this.messages.push(value); }
     close() { this.readyState = 3; this.dispatchEvent(new Event("close")); }
-    push(price: number, ts = Date.now(), symbol = "1000BONKUSDT") {
-      const frame = { ch: "market_kline_15min", symbol, ts, data: { o: 2, h: 4, l: 1, c: price, b: 5 } };
+    push(price: number, ts = Date.now(), symbol = "1000BONKUSDT", open = 2) {
+      const frame = { ch: "market_kline_15min", symbol, ts, data: { o: open, h: 4, l: 1, c: price, b: 5 } };
       this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(frame) }));
     }
   }
@@ -51,8 +51,13 @@ test("chart polls share an active Bitunix stream without carrying old bars into 
   t.mock.timers.tick(4_500);
   assert.equal(await stalled, undefined);
   const fresh = read();
-  sockets[2].push(2);
-  assert.equal((await fresh)?.close, 0.002);
+  // A carried open reaches the route for validation against its REST predecessor.
+  sockets[2].push(1, Date.now(), "1000BONKUSDT", 0);
+  sockets[2].push(2, Date.now(), "1000BONKUSDT", 5);
+  const candidate = await fresh;
+  assert.equal(candidate?.open, 0.005);
+  assert.equal(candidate?.high, 0.004);
+  assert.equal(candidate?.close, 0.002);
   t.mock.timers.tick(3_000);
   const waiting = read();
   sockets[2].dispatchEvent(new Event("error"));

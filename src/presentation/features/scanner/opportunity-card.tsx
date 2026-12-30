@@ -48,7 +48,7 @@ export function OpportunityCard({ data }: OpportunityCardProps) {
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[12px] font-semibold text-foreground">{data.pattern}</span>
         <Badge tone={long ? "positive" : "negative"} className="uppercase">
           {data.setup} Setup
@@ -63,7 +63,7 @@ export function OpportunityCard({ data }: OpportunityCardProps) {
         </div>
       )}
 
-      <div className="-mx-1">
+      <div className="mt-auto w-full">
         <Sparkline data={data.sparkline} width={258} height={36} stroke={trendColor} />
       </div>
     </Link>

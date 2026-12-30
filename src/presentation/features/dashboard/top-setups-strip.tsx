@@ -9,17 +9,12 @@ import { CoinIcon } from "@/presentation/ui/coin-icon";
 import { formatPrice, priceDecimals } from "@/shared/lib/format";
 import { DataStatus } from "@/presentation/ui/data-status";
 
-/**
- * The day's best setups, as a row of chips.
- *
- * Scrolls sideways rather than wrapping: the ranking is the point, and a grid
- * that reflows puts the fourth-best under the first where it reads as a new
- * group rather than as fourth.
- */
+/** Render each available opportunity once, including when only one qualifies. */
 export function TopSetupsStrip({
   setups,
   loading,
-  activeSymbol,
+  activeSignature,
+  expired = false,
   onSelect,
   error,
   stale,
@@ -32,7 +27,8 @@ export function TopSetupsStrip({
   stale?: boolean;
   lastUpdated?: string | null;
   onRetry?: () => void;
-  activeSymbol: string | null;
+  activeSignature?: string;
+  expired?: boolean;
   onSelect: (symbol: string, timeframe: Timeframe, signature: string) => void;
 }) {
   const { t } = useT();
@@ -47,33 +43,30 @@ export function TopSetupsStrip({
       <DataStatus error={error} stale={stale} lastUpdated={lastUpdated} loading={loading} onRetry={onRetry} />
       {setups.some(({ hit }) => hit.exchange === null) && <p className="mt-2 text-[11px] text-warning">{t("chart.legacySetups")}</p>}
 
-      {loading && setups.length === 0 ? (
+      {expired ? (
+        <p role="status" className="mt-3 text-xs text-warning">{t("signals.expired")}</p>
+      ) : loading && setups.length === 0 ? (
         <div className="mt-5 flex h-20 items-center justify-center text-muted-2">
           <Loader2 className="size-5 animate-spin" />
         </div>
-      ) : error && setups.length === 0 ? (
+      ) : (error || stale) && setups.length === 0 ? (
         <p className="mt-5 py-6 text-center text-[12px] text-muted-2">{t("data.unavailable")}</p>
       ) : setups.length === 0 ? (
         <p className="mt-5 py-6 text-center text-[12px] text-muted-2">{t("dashboard.noSetups")}</p>
       ) : (
-        <div className="cs-top-setups-viewport mt-3 w-full overflow-hidden py-2" aria-label={t("dashboard.topSetups")}>
-          <div
-            className="cs-top-setups-track flex w-max gap-3 pr-3"
-            style={{ animationDuration: `${Math.max(28, setups.length * 4)}s` }}
-          >
-          {Array.from({ length: 5 }, () => setups).flat().map((entry, index) => {
-            const hit = entry.hit;
+        <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
+          {setups.map(({ hit }) => {
             const up = hit.direction === "long";
-            const active = hit.symbol === activeSymbol;
+            const signature = setupSignature(hit);
+            const active = signature === activeSignature;
             return (
               <button
-                key={`${hit.symbol}-${hit.timeframe}-${index}`}
+                key={signature}
                 type="button"
                 title={hit.exchange === null ? t("chart.sourceUnverified") : undefined}
-                onClick={() => onSelect(hit.symbol, hit.timeframe, setupSignature(hit))}
-                aria-hidden={index >= setups.length}
-                tabIndex={index >= setups.length ? -1 : 0}
-                className={`group flex w-[208px] shrink-0 items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-200 hover:shadow-lg hover:shadow-black/20 focus-visible:shadow-lg ${
+                onClick={() => onSelect(hit.symbol, hit.timeframe, signature)}
+                aria-pressed={active}
+                className={`flex min-w-0 items-center gap-2 rounded-xl border px-3 py-3 text-left transition-[border-color,background-color,box-shadow] duration-200 hover:shadow-lg hover:shadow-black/20 focus-visible:shadow-lg ${
                   active
                     ? "border-accent-blue/70 bg-accent-blue/10 shadow-[0_8px_24px_rgb(77_117_255_/_12%)]"
                     : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"
@@ -81,8 +74,12 @@ export function TopSetupsStrip({
               >
                 <CoinIcon symbol={hit.symbol} size={36} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-bold leading-tight">{hit.base}</span>
-                  <span className="mt-1.5 block truncate text-[11px] tabular-nums text-muted-2">
+                  <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-bold leading-tight">
+                    <span className="[overflow-wrap:anywhere]">{hit.base}</span>
+                    <span className="text-[10px] font-medium text-muted">{hit.timeframe}</span>
+                  </span>
+                  <span className="mt-1.5 block text-[11px] tabular-nums text-muted [overflow-wrap:anywhere]">
+                    {t("plan.entry")}{" "}
                     ${formatPrice(hit.entry, priceDecimals(hit.entry))}
                   </span>
                 </span>
@@ -103,7 +100,6 @@ export function TopSetupsStrip({
               </button>
             );
           })}
-          </div>
         </div>
       )}
     </section>

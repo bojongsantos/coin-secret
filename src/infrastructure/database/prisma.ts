@@ -22,8 +22,7 @@ export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 export const marketReadPrisma = globalForPrisma.marketReadPrisma ?? createPrismaClient("market-read");
 export const signalsWritePrisma = globalForPrisma.signalsWritePrisma ?? createPrismaClient("signals-write");
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
-  globalForPrisma.marketReadPrisma = marketReadPrisma;
-  globalForPrisma.signalsWritePrisma = signalsWritePrisma;
-}
+// The server clock and route bundles must reuse the same bounded pools.
+globalForPrisma.prisma = prisma;
+globalForPrisma.marketReadPrisma = marketReadPrisma;
+globalForPrisma.signalsWritePrisma = signalsWritePrisma;

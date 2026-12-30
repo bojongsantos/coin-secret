@@ -14,6 +14,12 @@ export interface KlineQuery {
 }
 
 export interface MarketDataPort {
+  /** Closed 1m bars. Epoch seconds, start inclusive, end exclusive. */
+  fetchMinutes?(symbol: string, start: number, end: number, signal?: AbortSignal): Promise<Candle[]>;
+  unavailableWindow?(symbol: string, timeframe: Timeframe): boolean;
+  /** Tradable price precision in canonical per-token units. */
+  orderPriceDecimals?(symbol: string): number | undefined;
+  readonly supportsFourHourScan?: boolean;
   prepareSignals?(symbols: string[]): Promise<ReadonlySet<string>>;
   /** Named alternatives, used to choose one complete snapshot rather than mix requests. */
   sources?: readonly MarketDataSource[];

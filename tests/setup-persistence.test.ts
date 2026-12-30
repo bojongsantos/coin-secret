@@ -77,9 +77,9 @@ function store(initial: ActiveSetup[] = []) {
       const live: ActiveSetup[] = [];
       const seen = new Set<string>();
       for (const row of rows.values()) {
-        if (!wanted.has(row.symbol) || seen.has(row.symbol)) continue;
+        if (!wanted.has(row.symbol) || seen.has(`${row.symbol}|${row.timeframe}`)) continue;
         if (isTerminalSetupStatus(row.status)) continue;
-        seen.add(row.symbol);
+        seen.add(`${row.symbol}|${row.timeframe}`);
         live.push(row);
       }
       return live;
@@ -219,7 +219,8 @@ test("first publication selects a still-waiting order rather than a historical f
   const empty = store();
   const result = await runSdScan(waiting.port, ["BTCUSDT"], { activeSetups: empty.port });
   const hits = [...result.demand, ...result.supply];
-  assert.equal(hits.length, 1, "the fixture has a genuine pending setup");
+  assert.deepEqual(hits.map((hit) => hit.timeframe).sort(), ["15m", "1H"]);
+  assert.equal(empty.writes.length, 2);
   assert.equal(hits[0].status, "Limit Order");
   assert.equal(empty.writes[0].status, "Limit Order");
 
@@ -391,7 +392,7 @@ test("the opportunities board reads the same published plan", async () => {
   assert.equal(row.timeframe, "1H", "reported on the chart it lives on");
 });
 
-test("a held setup the window cannot reach is dropped, not relabelled", async () => {
+test("a held setup the window cannot reach awaits verification without being relabelled", async () => {
   // The bug this pins: the board fetched three hundred bars, the zone had
   // formed four hundred and forty back, and the replay started on whatever bar
   // happened to be leftmost. It read "Limit Order" and kept advertising
@@ -420,7 +421,8 @@ test("a held setup the window cannot reach is dropped, not relabelled", async ()
   const result = await runSdScan(port, ["BTCUSDT"], { activeSetups: setups });
 
   const advertised = [...result.demand, ...result.supply].filter((hit) => hit.entry === 120);
-  assert.equal(advertised.length, 0, "a plan that cannot be replayed is not advertised");
+  assert.equal(advertised.length, 1);
+  assert.equal(advertised[0].verificationPending, true);
   const relabelled = writes.filter((w) => w.entry === 120);
   assert.equal(relabelled.length, 0, "and its stored status is not overwritten by a guess");
 });

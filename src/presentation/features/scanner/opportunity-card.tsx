@@ -17,7 +17,9 @@ export function OpportunityCard({ data }: OpportunityCardProps) {
 
   return (
     <Link
-      href={`/analysis?symbol=${data.pair.symbol}`}
+      href={{ pathname: "/analysis", query: {
+        symbol: data.pair.symbol, tf: data.timeframe, ...(data.signature ? { setup: data.signature } : {}),
+      } }}
       className="card flex w-full sm:w-[290px] shrink-0 flex-col gap-3 p-4 transition-colors hover:border-border-strong"
     >
       <div className="flex items-start justify-between">
@@ -32,6 +34,7 @@ export function OpportunityCard({ data }: OpportunityCardProps) {
       <div>
         <div className="flex items-center gap-1.5">
           <span className="text-[15px] font-bold">{data.pair.base}</span>
+          <span className="text-[11px] text-muted">{data.timeframe}</span>
           <TrendIcon className="size-4" style={{ color: trendColor }} />
         </div>
         <div className="mt-1 flex items-center gap-2 text-[11px]">

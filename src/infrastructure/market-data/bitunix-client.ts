@@ -1,4 +1,5 @@
 import type { KlineQuery, MarketDataPort } from "@/core/application/ports/market-data-port";
+import { isCompleteCandleWindow } from "@/core/domain/market/candles";
 import type { Candle, MarketTicker, Timeframe } from "@/core/domain/models";
 import { exchangeNumber, requestExchangeJson } from "@/infrastructure/market-data/exchange-http";
 
@@ -22,17 +23,40 @@ function canonicalSymbol(symbol: string): string {
 export function priceScale(symbol: string): number {
   return thousandTokenPairs.has(symbol) ? 1_000 : 1;
 }
-const recentWindows = new Map<string, { bucket: number; candles: Candle[] }>();
-const recentWindowCapacity = 512;
+// Next can compile separate handler and instrumentation bundles in the same
+// process. They share a quota, prepared histories and one pacing clock.
+interface BitunixCache {
+  recentWindows: Map<string, { bucket: number; candles: Candle[] }>;
+  failedWindows: Map<string, number>;
+  minuteWindows: Map<string, Candle[]>;
+  precision: Map<string, number>;
+  fourHourReady: boolean;
+  nextRequestAt: number;
+}
+const shared = globalThis as typeof globalThis & { coinSecretBitunix?: BitunixCache };
+const cache: BitunixCache = shared.coinSecretBitunix ??= {
+  recentWindows: new Map(), failedWindows: new Map(), minuteWindows: new Map(), precision: new Map(), fourHourReady: false, nextRequestAt: 0,
+};
+const { recentWindows, failedWindows, minuteWindows } = cache;
+const recentWindowCapacity = 900;
+export function setFourHourReady() { cache.fourHourReady = true; }
+
+export function recordWindowRead(symbol: string, timeframe: Timeframe, ready: boolean) {
+  const key = `${symbol}:${timeframe}`;
+  if (ready) failedWindows.delete(key);
+  else {
+    if (failedWindows.size >= recentWindowCapacity) failedWindows.delete(failedWindows.keys().next().value!);
+    failedWindows.set(key, Date.now() + 120_000);
+  }
+}
 
 // Space requests from concurrent workers below the documented 10 requests/s/IP.
-let nextRequestAt = 0;
 
 async function request(path: string, signal?: AbortSignal): Promise<Fields[]> {
   signal?.throwIfAborted();
   const now = performance.now();
-  const wait = Math.max(0, nextRequestAt - now);
-  nextRequestAt = now + wait + 125;
+  const wait = Math.max(0, cache.nextRequestAt - now);
+  cache.nextRequestAt = now + wait + 125;
   if (wait) {
     await new Promise<void>((resolve, reject) => {
       const abort = () => {
@@ -74,14 +98,14 @@ function toTicker(row: Fields, symbol: string): MarketTicker {
   };
 }
 
-async function readKlines(query: KlineQuery, limit: number): Promise<Candle[]> {
+async function readKlines(query: KlineQuery, limit: number, interval = intervals[query.timeframe]): Promise<Candle[]> {
   const scale = priceScale(query.symbol);
   const candles = new Map<number, Candle>();
   let endTime = query.endTime === undefined ? undefined : Math.floor(query.endTime) + 1;
   while (candles.size < limit) {
     const params = new URLSearchParams({
       symbol: contractSymbol(query.symbol),
-      interval: intervals[query.timeframe],
+      interval,
       limit: String(Math.min(pageSize, limit - candles.size)),
       type: "LAST_PRICE",
     });
@@ -142,7 +166,7 @@ export async function fetchBitunixKlines(query: KlineQuery): Promise<Candle[]> {
   // Market updates can land while a shorter window is being fetched.
   // A concurrent narrow or stale response cannot evict a better cached read.
   const latest = recentWindows.get(key);
-  if (candles.at(-1)?.time === (bucket - 1) * step / 1_000 &&
+  if (isCompleteCandleWindow(candles, candles.length, step / 1_000, bucket * step / 1_000) && candles.length >= limit &&
     (!latest || latest.bucket < bucket || (latest.bucket === bucket && latest.candles.length <= candles.length))) {
     recentWindows.delete(key);
     recentWindows.set(key, { bucket, candles });
@@ -156,14 +180,49 @@ export async function fetchBitunixKlines(query: KlineQuery): Promise<Candle[]> {
 
 export async function fetchBitunixUsdtSymbols(signal?: AbortSignal): Promise<string[]> {
   const rows = await request("trading_pairs", signal);
-  return [...new Set(rows.flatMap((row) =>
-    row.quote === "USDT" && row.symbolStatus === "OPEN" &&
-    typeof row.symbol === "string" && /^[A-Z0-9]{1,16}USDT$/.test(row.symbol)
-      ? [canonicalSymbol(row.symbol)] : [],
-  ))];
+  const symbols = new Set<string>();
+  for (const row of rows) {
+    if (row.quote !== "USDT" || row.symbolStatus !== "OPEN" || typeof row.symbol !== "string"
+      || !/^[A-Z0-9]{1,16}USDT$/.test(row.symbol)) continue;
+    const symbol = canonicalSymbol(row.symbol);
+    if (contractSymbol(symbol) !== row.symbol) continue;
+    symbols.add(symbol);
+    const decimals = Number(row.quotePrecision);
+    if (row.quotePrecision != null && Number.isSafeInteger(decimals) && decimals >= 0 && decimals <= 12) {
+      cache.precision.set(symbol, decimals + (priceScale(symbol) === 1000 ? 3 : 0));
+    }
+  }
+  return [...symbols];
+}
+
+// Never request the forming candle as evidence. Bound memory and reuse the
+// identical closed window across replay, archive and multiple timeframes.
+export async function fetchBitunixMinutes(symbol: string, start: number, end: number, signal?: AbortSignal): Promise<Candle[]> {
+  signal?.throwIfAborted();
+  if (![start, end].every((t) => Number.isSafeInteger(t) && t % 60 === 0)
+    || start < 0 || end <= start || end - start > 14400 || end * 1000 > Date.now()) throw new Error("Invalid minute window");
+  const key = `${symbol}:${start}`;
+  const cached = minuteWindows.get(key);
+  const count = (end - start) / 60;
+  if (cached && cached.length >= count) return cached.slice(0, count);
+  // Reuse the closed prefix when a live 4H window advances by a few minutes.
+  const offset = cached?.length ?? 0;
+  const suffix = await readKlines({
+    symbol, timeframe: "15m", startTime: (start + offset * 60) * 1000, endTime: end * 1000 - 1, signal,
+  }, count - offset, "1m");
+  if (!isCompleteCandleWindow(suffix, count - offset, 60, end)) return [];
+  const bars = cached ? cached.concat(suffix) : suffix;
+  const latest = minuteWindows.get(key);
+  if (!latest && minuteWindows.size >= 768) minuteWindows.delete(minuteWindows.keys().next().value!);
+  if (!latest || latest.length < bars.length) minuteWindows.set(key, bars);
+  return bars;
 }
 
 export const bitunixMarketData: MarketDataPort = {
+  orderPriceDecimals: symbol => cache.precision.get(symbol),
+  fetchMinutes: fetchBitunixMinutes,
+  unavailableWindow: (symbol, timeframe) => (failedWindows.get(`${symbol}:${timeframe}`) ?? 0) > Date.now(),
+  get supportsFourHourScan() { return cache.fourHourReady; },
   fetchKlines: fetchBitunixKlines,
   async fetchTicker24h(symbol, signal) {
     const contract = contractSymbol(symbol);

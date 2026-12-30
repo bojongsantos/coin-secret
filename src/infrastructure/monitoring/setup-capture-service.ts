@@ -3,7 +3,8 @@ import "server-only";
 import { DEFAULT_WATCHLIST } from "@/config/default-watchlist";
 import { refreshPublishedBoard } from "@/core/application/scanner/published-board-service";
 import { publishedBaseIndex, publishedScanLimit } from "@/core/domain/analysis/supply-demand";
-import { fetchPublishedCandles } from "@/core/application/market-data/source-selection";
+import { verifiedHistory } from "@/core/application/market-data/verified-history";
+import { fetchPublishedCandles, pinnedMarketData } from "@/core/application/market-data/source-selection";
 import { isTerminalSetupStatus, traceSetupLifecycle } from "@/core/domain/analysis/setup-lifecycle";
 import { isMarketExchange, MARKET_EXCHANGES } from "@/core/domain/market/exchange";
 import type { Candle, SetupDirection, Timeframe } from "@/core/domain/models";
@@ -186,6 +187,10 @@ async function captureEntries(now: Date, report: SetupCaptureReport): Promise<nu
         timeframe: setup.timeframe as Timeframe,
         limit: publishedScanLimit(setup.zoneBaseTime, setup.timeframe as Timeframe),
       }, setup.zoneBaseTime)
+      .then((bars) => setup.exchange === "bitunix" ? verifiedHistory(pinnedMarketData(marketDataSources, "bitunix"), bars, {
+        ...setup, direction: setup.direction as SetupDirection, timeframe: setup.timeframe as Timeframe,
+        publishedAt: setup.firstSeenAt.getTime() / 1000,
+      }) : bars)
       .catch(() => [] as Candle[]);
     if (history.length === 0) {
       if (!report.skippedSymbols.includes(setup.symbol)) report.skippedSymbols.push(setup.symbol);
@@ -247,7 +252,7 @@ async function captureEntries(now: Date, report: SetupCaptureReport): Promise<nu
       target2: setup.target2,
       stopLoss: setup.stopLoss,
       filledTime: filled.time,
-      filledPrice: filled.close,
+      filledPrice: setup.entry,
     };
 
     const saved = await prisma.$transaction(async (tx) => {
@@ -313,6 +318,10 @@ async function resolveResults(now: Date): Promise<number> {
     // Enough history to hold the zone, the fill and the target in one window.
     const history = await fetchPublishedCandles(marketDataSources, setup.exchange,
       { symbol: setup.symbol, timeframe: setup.timeframe as Timeframe, limit: PROOF_HISTORY_BARS }, setup.zoneBaseTime)
+      .then((bars) => setup.exchange === "bitunix" ? verifiedHistory(pinnedMarketData(marketDataSources, "bitunix"), bars, {
+        ...setup, direction: setup.direction as SetupDirection, timeframe: setup.timeframe as Timeframe,
+        publishedAt: setup.firstSeenAt.getTime() / 1000,
+      }) : bars)
       .catch(() => [] as Candle[]);
     if (history.length === 0) {
       await prisma.trackedSetup.updateMany({ where: observed, data: { resultCheckedAt: now } });
@@ -421,7 +430,7 @@ export function proofPayload(
     zoneBottom: setup.zoneBottom,
     candles: history.slice(window.from, window.to),
     entryFilledTime: history[filledIndex].time,
-    entryFilledPrice: history[filledIndex].close,
+    entryFilledPrice: setup.entry,
     targetReachedTime: history[targetIndex].time,
     // The level the plan promised, which is what price reached.
     targetReachedPrice: setup.target2,

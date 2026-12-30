@@ -131,11 +131,15 @@ Penulisan hanya terjadi saat ada setup baru atau perubahan status, jadi pasar ya
 
 ## Timeframe
 
-Pemindai membaca 15m, 1H, 4H, dan 1D, lalu mengambil bacaan terbaik per simbol — confidence tertinggi, dan bila seri, timeframe yang lebih lambat karena dibangun dari lebih banyak pasar. Timeframe asal dibawa lewat tautan (`/analysis?symbol=X&tf=4H`).
+Pemindai Bitunix Futures menggunakan LAST_PRICE pada 15m, 1H, dan 4H. Saat cache dingin, 15m dan 1H dimuat dahulu. Cek `result.scanTimeframes` dan `result.errors` pada respons Signals untuk melihat cakupan tiap pemindaian. Satu pasangan dapat memiliki satu rencana aktif per timeframe. Tautan chart menyertakan simbol, timeframe, dan identitas publikasi (`setup`). Rencana yang masih aktif tetap mengikuti bursa asal dan mempertahankan semua levelnya.
+
+Sebelum publikasi, harga harus berada di antara entry dan TP1. Pemindai mengecek ulang harga sesaat sebelum menyimpan. Level baru memakai presisi harga kontrak dan risiko dalam satuan tick. Sentuhan level saat WebSocket aktif menahan penawaran hingga ada konfirmasi. Pemeriksaan ulang memakai candle satu menit yang sudah tutup dari bursa yang sama. Jika candle tidak lengkap atau urutan kejadian tidak terbukti, rencana tetap tersimpan dengan penanda menunggu verifikasi. Hanya Limit Order yang masih memenuhi syarat masuk Top Opportunities.
+
+Proses Node produksi dengan `CRON_SECRET` memulai satu timer per proses. Setelah pemanasan, timer menjadwalkan pemindaian pada detik kelima tiap menit. Proses yang tertidur atau pemindaian yang lama bisa melewati jadwal. Pantau `[signals.clock]` dan `[signals.windows]` di log runtime. Atur `SIGNALS_AUTO_REFRESH=0` dan restart untuk menghentikan timer beserta pengamatan WebSocket. Cron eksternal dan refresh saat ada pembaca tetap berjalan. `COINSECRET_MIGRATION_PAUSED=1` juga menahan pemindaian saat migrasi. Tidak diperlukan kredensial bursa.
 
 Rentang histori ditentukan interval, bukan dipilih pembaca. Tiga bulan pada chart harian hanya sembilan puluh candle sedangkan deteksi membaca tiga ratus, sehingga grafik akan membaca pasar yang lebih pendek daripada tabel yang membukanya. `rangeForTimeframe` menjamin setiap interval melewati ambang itu, dan satu tes menjaganya.
 
-Daftar di peramban menyegarkan diri tiap 60 detik, sama dengan umur cache pemindaian di server. Refresh manual melewati hasil cache yang sudah selesai, tetapi tetap bergabung dengan scan identik yang sedang berjalan. Kunci cache mencakup daftar simbol, provider, dan store setup. Kegagalan refresh tidak mengembalikan hasil cache lama sebagai data live.
+Dashboard dan Signals membaca ulang tiap 15 detik, atau 5 detik ketika pembaruan berjalan. Cache server berlaku 60 detik. Data berumur lima menit tidak lagi dipromosikan sebagai peluang baru. Refresh manual melewati hasil cache yang sudah selesai, tetapi tetap bergabung dengan scan identik yang sedang berjalan. Kunci cache mencakup daftar simbol, provider, dan store setup. Kegagalan refresh tidak mengembalikan hasil cache lama sebagai data live.
 
 Polling berhenti menambah request saat tab tersembunyi atau offline dan memuat ulang ketika tab aktif atau koneksi kembali. Kegagalan Signals ditampilkan sebagai data tidak tersedia, bukan hasil valid dengan nol setup. Market Overview boleh mempertahankan snapshot publik terakhir dengan label belum diperbarui dan waktu pembaruan terakhir. Batas sesi tetap ditegakkan server; kegagalan transport pemeriksaan sesi bukan bukti kedaluwarsa.
 
@@ -151,7 +155,7 @@ Bila latensi basis data ikut memburuk setelah perpindahan, periksa wilayah insta
 
 ## Arsip hasil setup
 
-Alert harga, riwayat setup tersimpan, watchlist, dan notifikasi in-app telah dihapus. Ketiganya menuntut pengguna merawat daftar secara manual, sementara sinyal produk ini bergerak sendiri setiap pemindaian; daftar yang harus dijaga tangan justru menua lebih cepat daripada isinya. Notifikasi ikut dilepas karena satu-satunya yang memproduksinya adalah alert dan penyelesaian setup, sehingga loncengnya tidak akan pernah berisi apa pun.
+Tab Riwayat dan Terlewat di Signals membaca rencana yang sudah selesai dari `GET /api/signals/history` dengan pemeriksaan hak akses Signals di server. Urutan mengikuti waktu publikasi. Riwayat mencakup TP2, SL, dan order yang terlewat. Arsip gambar hasil admin tetap terpisah.
 
 Yang tersisa pada jadwal adalah arsip bukti. Sweep memindai daftar bawaan, mengingat status setiap setup, lalu memotret dua momen: saat harga mencapai entry, dan saat setup menyentuh target kedua. Rinciannya ada pada bagian berikutnya.
 

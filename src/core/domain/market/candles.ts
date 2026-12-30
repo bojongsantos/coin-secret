@@ -1,5 +1,18 @@
 import type { Candle } from "@/core/domain/models";
 
+export function isValidCandle(bar: Candle): boolean {
+  return Number.isSafeInteger(bar.time) && [bar.open, bar.close, bar.low, bar.high, bar.volume].every(Number.isFinite)
+    && bar.volume >= 0 && bar.low > 0 && bar.low <= Math.min(bar.open, bar.close) && bar.high >= Math.max(bar.open, bar.close);
+}
+
+/** Expected closed candles, oldest first, through an exclusive epoch-second end. */
+export function isCompleteCandleWindow(
+  bars: readonly Candle[], count: number, step: number, end: number,
+): boolean {
+  return bars.length === count && bars.every((bar, i) =>
+    bar.time === end - (count - i) * step && isValidCandle(bar));
+}
+
 /**
  * Merges candle batches into a single ascending, duplicate-free series.
  * Later batches win on conflict, so live data always overrides the historical

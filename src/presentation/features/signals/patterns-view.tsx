@@ -10,6 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import { setupSignature } from "@/core/domain/analysis/setup-signature";
 import { useSdScan } from "@/presentation/hooks/use-scanner";
 import type { SdScanHit } from "@/core/application/scanner/supply-demand-scan-service";
 import { Badge } from "@/presentation/ui/badge";
@@ -114,12 +115,12 @@ function ZoneTable({
             {filtered.map((hit) => {
               return (
                 <tr
-                  key={hit.symbol}
+                  key={setupSignature(hit)}
                   className="group border-b border-border/50 transition-colors last:border-b-0 hover:bg-surface-2/60"
                 >
                   <td className="px-1.5 py-2">
                     <Link
-                      href={`/analysis?symbol=${hit.symbol}&tf=${hit.timeframe}`}
+                      href={`/analysis?symbol=${hit.symbol}&tf=${hit.timeframe}&setup=${encodeURIComponent(setupSignature(hit))}`}
                       className="flex items-center gap-1.5"
                     >
                       <CoinIcon symbol={hit.symbol} size={24} />
@@ -195,7 +196,7 @@ export function PatternsView() {
             Signals
           </h2>
           <p className="mt-0.5 text-[12px] text-muted">
-            Zona supply/demand aktif dari pemindaian pasar di 15m dan 1H.
+            Zona supply/demand aktif dari pemindaian pasar di 15m, 1H, dan 4H.
           </p>
         </div>
         <button

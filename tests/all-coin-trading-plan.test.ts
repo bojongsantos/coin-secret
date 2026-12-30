@@ -6,10 +6,10 @@ import { ACTIVE_SETUP_STATUSES, TERMINAL_SETUP_STATUSES } from "@/core/domain/an
 
 test("every watchlist coin renders the selected publication across venues, directions, timeframes and outcomes", () => {
   let checked = 0;
-  for (const symbol of DEFAULT_WATCHLIST) for (const timeframe of ["15m", "1H"] as const) {
-    const step = timeframe === "15m" ? 900 : 3600;
+  for (const symbol of DEFAULT_WATCHLIST) for (const timeframe of ["15m", "1H", "4H"] as const) {
+    const step = timeframe === "15m" ? 900 : timeframe === "1H" ? 3600 : 14400;
     const candles = Array.from({ length: 40 }, (_, i) => ({ time: 1_700_000_000 + i * step, open: 102, high: 103, low: 101, close: 102, volume: 1000 }));
-    for (const exchange of ["Binance", "Bybit"]) for (const direction of ["long", "short"] as const) {
+    for (const exchange of ["Binance", "Bybit", "Bitunix"]) for (const direction of ["long", "short"] as const) {
       for (const status of [...ACTIVE_SETUP_STATUSES, ...TERMINAL_SETUP_STATUSES]) {
         const plan = { direction, entry: 100, stopLoss: direction === "long" ? 90 : 110, target1: direction === "long" ? 110 : 90,
           target2: direction === "long" ? 120 : 80, confidence: 74, zoneTop: 101, zoneBottom: 99, zoneBaseTime: candles[2].time, status };
@@ -25,5 +25,5 @@ test("every watchlist coin renders the selected publication across venues, direc
       }
     }
   }
-  assert.equal(checked, DEFAULT_WATCHLIST.length * 2 * 2 * 2 * 7);
+  assert.equal(checked, DEFAULT_WATCHLIST.length * 3 * 3 * 2 * 7);
 });

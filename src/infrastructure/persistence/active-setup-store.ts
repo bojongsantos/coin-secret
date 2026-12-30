@@ -62,11 +62,11 @@ export function createActiveSetupStore(
   async loadActive(symbols: string[], signal?: AbortSignal): Promise<ActiveSetup[]> {
     if (symbols.length === 0) return [];
     const rows = await readRows("active", () => reads.trackedSetup.findMany({
-      where: { symbol: { in: symbols } },
+      where: { symbol: { in: symbols }, timeframe: { in: ["15m", "1H", "4H"] } },
       // Capture checks also update old rows. Only publication order identifies
       // the current plan; a later check must never bring an older one back.
       orderBy: [{ firstSeenAt: "desc" }, { id: "desc" }],
-      distinct: ["symbol", "status"],
+      distinct: ["symbol", "timeframe", "status"],
       select: {
         signature: true,
         archivedAt: true,
@@ -88,12 +88,13 @@ export function createActiveSetupStore(
       },
     }), signal);
 
-    const bySymbol = new Map<string, ActiveSetup>();
+    const bySlot = new Map<string, ActiveSetup>();
     const latest = new Map<string, typeof rows[number]>();
     for (const row of rows) {
-      if (bySymbol.has(row.symbol)) continue;
-      const head = latest.get(row.symbol);
-      if (!head) latest.set(row.symbol, row);
+      const slot = `${row.symbol}|${row.timeframe}`;
+      if (bySlot.has(slot)) continue;
+      const head = latest.get(slot);
+      if (!head) latest.set(slot, row);
       else {
         // Only recover independently replayed publications lost to the old
         // 1,000-bar cutoff. Never revive arbitrary superseded database rows.
@@ -102,7 +103,7 @@ export function createActiveSetupStore(
           || !VERIFIED_INTERRUPTED_PUBLICATIONS.has(row.signature)) continue;
       }
       // Select the latest publication before excluding closed rows. Filtering
-      // them in SQL would expose an older unfinished plan for the same coin.
+      // them in SQL would expose an older unfinished plan for the same coin and timeframe.
       if (row.archivedAt || TERMINAL.includes(row.status)) continue;
       // A row written before the column existed cannot be re-read: its zone
       // has no identity, so it is left to the archive and a fresh setup is
@@ -112,7 +113,7 @@ export function createActiveSetupStore(
       // the first request no longer contains the publication.
       if (!isMarketExchange(row.exchange) && isBeyondScanReach(row.zoneBaseTime, row.timeframe as Timeframe)) continue;
       if (transactional) observed.set(row.signature, { updatedAt: row.updatedAt, status: row.status });
-      bySymbol.set(row.symbol, {
+      bySlot.set(slot, {
         publishedAt: row.firstSeenAt.getTime() / 1000,
         exchange: isMarketExchange(row.exchange) ? row.exchange : null,
         symbol: row.symbol,
@@ -129,7 +130,7 @@ export function createActiveSetupStore(
         status: row.status,
       });
     }
-    return [...bySymbol.values()];
+    return [...bySlot.values()];
   },
 
   async loadRetiredZones(symbols: string[], signal?: AbortSignal): Promise<RetiredZone[]> {
@@ -138,7 +139,7 @@ export function createActiveSetupStore(
     // at the last `ZONE_SCAN_WINDOW` bars, so a zone older than that on the
     // slowest timeframe scanned can never be re-detected and does not need
     // remembering here.
-    const oldest = Math.floor(Date.now() / 1000) - ZONE_SCAN_WINDOW * TIMEFRAME_SECONDS["1H"];
+    const oldest = Math.floor(Date.now() / 1000) - ZONE_SCAN_WINDOW * TIMEFRAME_SECONDS["4H"];
     const rows = await readRows("retired", () => reads.trackedSetup.findMany({
       where: {
         symbol: { in: symbols },
@@ -157,16 +158,17 @@ export function createActiveSetupStore(
 
   async persist(setups: ActiveSetup[], signal?: AbortSignal): Promise<void> {
     signal?.throwIfAborted();
-    const bySymbol = new Map<string, ActiveSetup[]>();
+    const bySlot = new Map<string, ActiveSetup[]>();
     for (const setup of setups) {
-      const changes = bySymbol.get(setup.symbol) ?? [];
+      const slot = `${setup.symbol}|${setup.timeframe}`;
+      const changes = bySlot.get(slot) ?? [];
       changes.push(setup);
-      bySymbol.set(setup.symbol, changes);
+      bySlot.set(slot, changes);
     }
-    // Symbols are independent; each symbol still closes its old setup before
+    // Symbol/timeframe slots are independent. Each closes its old setup before
     // publishing its replacement, and every write completes before we respond.
     let failure: { error: unknown } | undefined;
-    await mapConcurrent([...bySymbol.values()], async (changes) => {
+    await mapConcurrent([...bySlot.values()], async (changes) => {
       try {
         for (const setup of changes) {
           if (failure) return;

@@ -39,7 +39,7 @@ export interface RetiredZone {
 }
 
 export interface ActiveSetupPort {
-  /** Setups still in play for these symbols, at most one per symbol. */
+  /** Setups still in play for these symbols, at most one per symbol and timeframe. */
   loadActive(symbols: string[], signal?: AbortSignal): Promise<ActiveSetup[]>;
   /** Exact selected publication, including a closed result; never a replacement plan. */
   loadPublished?(symbol: string, signature: string, signal?: AbortSignal): Promise<ActiveSetup | null>;

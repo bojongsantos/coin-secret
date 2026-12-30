@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ScanResult } from "@/core/application/scanner/scanner-service";
 import type { SdScanResult, TopSetup } from "@/core/application/scanner/supply-demand-scan-service";
 import { AUTH_STATE_CHANGED_EVENT } from "@/infrastructure/auth/auth-client";
@@ -13,9 +13,13 @@ export interface SignalsApiPayload {
   top: TopSetup[];
   stale?: boolean;
   refreshing?: boolean;
+  /** Local deadline based on the responding server's clock. */
+  expiresAt?: number;
+  expired?: boolean;
 }
 
 const SCAN_REFRESH_MS = 60_000;
+const OPPORTUNITY_MAX_AGE_MS = 5 * 60_000;
 // A cold scan can read the complete universe. Bound the client wait while
 // allowing that normal work substantially more time than a cached response.
 const SCAN_REQUEST_MS = 90_000;
@@ -25,7 +29,8 @@ function scanUpdatedAt(data: ScanResult | SignalsApiPayload): string {
 }
 
 function scanRefreshDelay(data: ScanResult | SignalsApiPayload): number {
-  return "result" in data && data.refreshing ? 5_000 : SCAN_REFRESH_MS;
+  if (!("result" in data)) return SCAN_REFRESH_MS;
+  return data.refreshing ? 5_000 : 15_000;
 }
 
 async function postScan<T extends ScanResult | SignalsApiPayload>(path: string, body: Record<string, unknown>, signal: AbortSignal): Promise<T> {
@@ -48,6 +53,13 @@ async function postScan<T extends ScanResult | SignalsApiPayload>(path: string, 
         (payload.stale === undefined || typeof payload.stale === "boolean") &&
         (payload.refreshing === undefined || typeof payload.refreshing === "boolean"));
   if (!valid) throw new ReadFailure(`${label} returned an unreadable response. Please refresh.`);
+  if (path === "/api/signals") {
+    const serverTime = Date.parse(response.headers.get("date") ?? "");
+    const now = Date.now();
+    const elapsed = Math.max(0, (Number.isFinite(serverTime) ? serverTime : now) - Date.parse(result.scannedAt));
+    payload.expiresAt = now + OPPORTUNITY_MAX_AGE_MS - elapsed;
+    payload.expired = elapsed >= OPPORTUNITY_MAX_AGE_MS;
+  }
   return payload as T;
 }
 
@@ -72,15 +84,30 @@ function usePollingScan<T extends ScanResult | SignalsApiPayload>(path: string, 
     return () => window.removeEventListener("coinsecret:signals-refresh", refresh);
   }, [path, enabled, refreshSignals]);
   const board = data && "result" in data ? data : null;
-  return { ...state, loading: state.loading || board?.refreshing === true, stale: state.stale || board?.stale === true };
+  // An offline browser can keep the previous board indefinitely. Suppress
+  // actionable highlights at expiry even when no further polls complete.
+  const [expiredAt, setExpiredAt] = useState<number | null>(null);
+  const expiresAt = board?.expiresAt;
+  useEffect(() => {
+    if (expiresAt === undefined || board?.expired) return;
+    const timer = window.setTimeout(() => setExpiredAt(expiresAt), Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [expiresAt, board?.expired]);
+  const expired = board?.expired === true || expiresAt === expiredAt;
+  return {
+    ...state, expired,
+    loading: state.loading || (!state.error && !expired && board?.refreshing === true),
+    stale: state.stale || board?.stale === true || expired,
+  };
 }
 
 /** The dashboard reads one response for its tables and five top setups. */
 export function useDashboardSignals() {
-  const { data, loading, error, lastUpdated, stale, refresh } = usePollingScan<SignalsApiPayload>("/api/signals", true, 5);
+  const { data, loading, error, lastUpdated, stale, expired, refresh } = usePollingScan<SignalsApiPayload>("/api/signals", true, 5);
   return {
     result: data?.result ?? null,
-    top: data?.top ?? [],
+    top: expired ? [] : data?.top ?? [],
+    expired,
     loading, error, lastUpdated, stale, refresh,
     failedCount: data?.result.errors.length ?? 0,
   };
@@ -99,16 +126,16 @@ export function useScanner() {
 }
 
 export function useSdScan(enabled = true) {
-  const { data, loading, error, lastUpdated, stale, refresh } = usePollingScan<SignalsApiPayload>("/api/signals", enabled);
+  const { data, loading, error, lastUpdated, stale, expired, refresh } = usePollingScan<SignalsApiPayload>("/api/signals", enabled);
   return {
     result: data?.result ?? null,
-    loading, error, lastUpdated, stale, refresh,
+    loading, error, lastUpdated, stale, expired, refresh,
     failedCount: data?.result.errors.length ?? 0,
     lastRun: data?.result.scannedAt ?? null,
   };
 }
 
 export function useTopSetups(limit = 5) {
-  const { data, loading, error, lastUpdated, stale, refresh } = usePollingScan<SignalsApiPayload>("/api/signals", true, limit);
-  return { top: data?.top ?? [], loading, error, lastUpdated, stale, refresh };
+  const { data, loading, error, lastUpdated, stale, expired, refresh } = usePollingScan<SignalsApiPayload>("/api/signals", true, limit);
+  return { top: expired ? [] : data?.top ?? [], loading, error, lastUpdated, stale, refresh };
 }

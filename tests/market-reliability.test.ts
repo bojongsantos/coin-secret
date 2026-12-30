@@ -492,6 +492,7 @@ function captureQueue(kind: "entry" | "result", busy = false) {
     } },
     "@/core/application/market-data/source-selection": sourceSelection,
     "@/core/domain/market/exchange": marketExchanges,
+    "@/core/application/market-data/verified-history": { verifiedHistory: async (_source: unknown, history: unknown) => history },
     "@/core/domain/analysis/supply-demand": { publishedBaseIndex: () => 0, publishedScanLimit: () => 1000 },
     "@/core/domain/analysis/setup-lifecycle": { isTerminalSetupStatus: (status: string) => ["Target 2 reached", "Invalidated (SL hit)", "Missed"].includes(status), traceSetupLifecycle: () => ({ status: "Target 2 reached", filledIndex: 1, target2Index: 2, stopIndex: null }) },
     "@/core/domain/promo/capture-trigger": { isFilledStatus: () => true },
@@ -696,8 +697,10 @@ function pollingHook(path: string, hookName: string, payload: unknown) {
     effects.forEach((effect) => effect());
     return view;
   };
+  // The scanner schedules a separate freshness deadline as well as polls.
+  const nextTimer = () => [...timers].sort((a, b) => a[1].delay - b[1].delay)[0];
   const runTimer = () => {
-    const entry = timers.entries().next().value as [number, { callback: () => void }] | undefined;
+    const entry = nextTimer();
     assert.ok(entry, "polling should schedule a read");
     timers.delete(entry[0]);
     entry[1].callback();
@@ -706,7 +709,7 @@ function pollingHook(path: string, hookName: string, payload: unknown) {
   return {
     initial, render, signals, budgets, requests, mode, access, clock, window: browserWindow,
     document: browserDocument, navigator: browserNavigator, runTimer,
-    nextDelay: () => timers.values().next().value?.delay,
+    nextDelay: () => nextTimer()?.[1].delay,
     timeout: () => deadlines.at(-1)?.abort(new DOMException("timed out", "TimeoutError")),
     revision: () => revision,
     unmount: () => cells.forEach((cell) => cell.cleanup?.()),
@@ -732,7 +735,30 @@ test("a stored board stays visible and labelled stale while polling for a backgr
   assert.equal(harness.render().stale, false);
   assert.equal(harness.render().loading, false);
   assert.equal(harness.render().lastUpdated, completedAt);
-  assert.equal(harness.nextDelay(), 60_000);
+  assert.equal(harness.nextDelay(), 15_000);
+  harness.unmount();
+});
+
+test("old signals remain available for review without promoting stale opportunities or spinning forever", async () => {
+  const payload = { ...signalsPayload, top: [{ hit: { symbol: "BTCUSDT" } }], stale: true, refreshing: true };
+  const harness = pollingHook("src/presentation/hooks/use-scanner.ts", "useDashboardSignals", payload);
+  harness.clock.now = Date.parse(payload.result.scannedAt) + 5 * 60_000;
+  harness.runTimer(); await settlePolling();
+  const snapshot = harness.render();
+  assert.ok(snapshot.result);
+  assert.equal(snapshot.loading, false);
+  assert.equal(snapshot.stale, true);
+  assert.equal(snapshot.top?.length, 0);
+  harness.mode.payload = { ...payload, result: { ...payload.result, scannedAt: new Date(harness.clock.now).toISOString() },
+    stale: false, refreshing: false };
+  harness.runTimer(); await settlePolling();
+  assert.equal(harness.render().top?.length, 1);
+  harness.navigator.onLine = false;
+  harness.window.dispatchEvent(new Event("offline"));
+  harness.render();
+  assert.equal(harness.nextDelay(), 5 * 60_000);
+  harness.runTimer();
+  assert.equal(harness.render().top?.length, 0);
   harness.unmount();
 });
 

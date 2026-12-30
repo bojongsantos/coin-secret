@@ -34,6 +34,10 @@ const COPY = {
   "word.asset": { id: "aset ini", en: "this asset" },
 
   // ---------------------------------------------------------------- summary
+  "summary.zonePending": {
+    id: "Status setup {direction} di zona {zone} {pair} masih menunggu verifikasi.",
+    en: "The {direction} setup in the {zone} zone on {pair} is awaiting verification.",
+  },
   "summary.zoneClosed": {
     id: "Setup {direction} pada zona {zone} {pair} sudah berakhir.",
     en: "The {direction} setup on {pair}'s {zone} zone has ended.",

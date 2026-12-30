@@ -6,6 +6,7 @@ import {
   isTerminalSetupStatus,
   TERMINAL_SETUP_STATUSES,
   traceSetupLifecycle,
+  type SetupPlan,
   type SetupStatus as Status,
 } from "@/core/domain/analysis/setup-lifecycle";
 import { formatPrice } from "@/shared/lib/format";
@@ -133,6 +134,30 @@ export function buildRiskTargets(
     : { target1: entry - risk, target2: entry - risk * 2 };
 }
 
+/** Align a new order to the contract before evaluating any wick. The stop
+ * rounds away from the zone, and targets use the same integer risk in ticks. */
+export function orderLevels(direction: SetupDirection, rawEntry: number, rawStop: number, decimals?: number): SetupPlan | null {
+  let entry = rawEntry;
+  let stopLoss = rawStop;
+  let { target1, target2 } = buildRiskTargets(entry, stopLoss, direction);
+  if (decimals !== undefined) {
+    if (!Number.isInteger(decimals) || decimals < 0 || decimals > 15) return null;
+    const scale = 10 ** decimals;
+    const ticks = Math.round(rawEntry * scale);
+    const stop = Number((rawStop * scale).toPrecision(15));
+    const stopTicks = direction === "long" ? Math.floor(stop) : Math.ceil(stop);
+    const risk = ticks - stopTicks;
+    if (![ticks, stopTicks, ticks + risk, ticks + 2 * risk].every(Number.isSafeInteger)) return null;
+    entry = ticks / scale;
+    stopLoss = stopTicks / scale;
+    target1 = (ticks + risk) / scale;
+    target2 = (ticks + 2 * risk) / scale;
+  }
+  if (![entry, stopLoss, target1, target2].every(p => Number.isFinite(p) && p > 0)) return null;
+  if (direction === "long" ? stopLoss >= entry : stopLoss <= entry) return null;
+  return { direction, entry, stopLoss, target1, target2 };
+}
+
 /**
  * Supply & Demand detection.
  *
@@ -153,7 +178,12 @@ export function buildRiskTargets(
  * why it no longer takes a symbol or a timeframe: nothing about the answer may
  * depend on which caller is asking.
  */
-export function detectSupplyDemand(candles: Candle[], options: { pendingOnly?: boolean } = {}): SdResult {
+export function detectSupplyDemand(candles: Candle[], options: {
+  pendingOnly?: boolean;
+  orderPriceDecimals?: number;
+  excludeZone?: (direction: SetupDirection, baseTime: number) => boolean;
+  canPublish?: (candidate: SetupPlan) => boolean;
+} = {}): SdResult {
   const zones: SdZone[] = [];
 
   // Average candle range used to detect an "impulse" (expansion) candle.
@@ -182,6 +212,8 @@ export function detectSupplyDemand(candles: Candle[], options: { pendingOnly?: b
       impulse.low > candles[baseStart].low * 0.98;
 
     if (!isSupplyImpulse && !isDemandImpulse) continue;
+    // A retired zone must not suppress an overlapping, newer candidate.
+    if (options.excludeZone?.(isSupplyImpulse ? "short" : "long", candles[baseStart].time)) continue;
 
     // The zone is the base range (before the impulse), padded slightly.
     let baseHigh = candles[baseStart].high;
@@ -268,13 +300,15 @@ export function detectSupplyDemand(candles: Candle[], options: { pendingOnly?: b
   for (const zone of candidates) {
     const isLong = zone.type === "demand";
     const direction: SetupDirection = isLong ? "long" : "short";
-    const entry = isLong ? zone.top : zone.bottom;
-    const stopLoss = findSwingStopLoss(
+    const rawEntry = isLong ? zone.top : zone.bottom;
+    const rawStop = findSwingStopLoss(
       candles,
       direction,
       isLong ? zone.bottom : zone.top,
     );
-    const { target1, target2 } = buildRiskTargets(entry, stopLoss, direction);
+    const levels = orderLevels(direction, rawEntry, rawStop, options.orderPriceDecimals);
+    if (!levels) continue;
+    const { entry, stopLoss, target1, target2 } = levels;
 
     const status = computeSetupStatus(candles, zone, isLong, entry, stopLoss, target1, target2, price);
     if (isTerminalSetupStatus(status)) continue;
@@ -282,6 +316,7 @@ export function detectSupplyDemand(candles: Candle[], options: { pendingOnly?: b
     // order readers can still place. Stored plans are replayed separately.
     if (status === "Limit Order" && (isLong ? price <= entry : price >= entry)) continue;
     if (options.pendingOnly && status !== "Limit Order") continue;
+    if (status === "Limit Order" && options.canPublish && !options.canPublish({ direction, entry, stopLoss, target1, target2 })) continue;
 
     const rawRr = Math.abs(target2 - entry) / Math.max(1e-9, Math.abs(entry - stopLoss));
     const riskReward = Math.min(9, Math.max(0.3, rawRr));
@@ -527,7 +562,10 @@ export function readPublishedSetup(
   if (!status || ![...ACTIVE_SETUP_STATUSES, ...TERMINAL_SETUP_STATUSES].includes(status as Status)) {
     return { status: null, setup: null };
   }
-  if (!saved && options.evaluateLifecycle !== false && status === "Limit Order" && (published.direction === "long" ? price <= published.entry : price >= published.entry)) status = "Missed";
+  // Only legacy plans without a publication timestamp need the standalone
+  // price guard. Timestamped plans apply it inside the lifecycle replay.
+  if (!saved && published.publishedAt === undefined && options.evaluateLifecycle !== false && status === "Limit Order" &&
+    (published.direction === "long" ? price <= published.entry : price >= published.entry)) status = "Missed";
   if (isTerminalSetupStatus(status) && !options.includeTerminal) return { status: status as Status, setup: null };
 
   const isLong = published.direction === "long";

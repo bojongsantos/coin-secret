@@ -118,6 +118,7 @@ export interface AnalysisResult {
 }
 
 export interface ScannerOpportunity {
+  signature?: string;
   rank: number;
   pair: PairSummary;
   confidence: number;

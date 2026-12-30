@@ -104,6 +104,9 @@ test("durable freshness distinguishes scheduler overdue, expiry, missing and old
     assert.equal(result.status, expected);
     assert.equal(result.verified, verified);
   }
+  const partial = await observe({ result: { ...board(0).result, errors: ["BTCUSDT: 4H unavailable"] } });
+  assert.equal(partial.result.status, "partial");
+  assert.equal(partial.result.verified, false);
   assert.equal((await observe(null)).result.status, "missing");
   assert.equal((await observe({})).result.status, "invalid");
   const old = await observe(board(60_000), new Date(NOW).toISOString());
@@ -197,6 +200,7 @@ function captureService(options: {
         refreshing: options.busy ?? false, snapshotPublished: options.published ?? true,
       }) };
       if (name.endsWith("/supply-demand")) return { publishedBaseIndex: () => 0, publishedScanLimit: () => 1000 };
+      if (name.endsWith("/verified-history")) return { verifiedHistory: async (_source: unknown, history: unknown) => history };
       if (name.endsWith("/source-selection")) return { fetchPublishedCandles: async () => {
         if (options.kind === "result") mutate();
         return [1000, 1900, 2800].map((time) => ({ time, open: 100, high: 120, low: 95, close: 110, volume: 1 }));

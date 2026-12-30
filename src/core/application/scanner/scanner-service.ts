@@ -1,6 +1,9 @@
-import type { ActiveSetupPort } from "@/core/application/ports/active-setup-port";
+import type { ActiveSetup, ActiveSetupPort } from "@/core/application/ports/active-setup-port";
 import type { MarketDataPort } from "@/core/application/ports/market-data-port";
 import { extendPublishedHistory, createTickerBatches, loadMarketSnapshot, sourcesForMarketData } from "@/core/application/market-data/source-selection";
+import { verifiedHistory } from "@/core/application/market-data/verified-history";
+import { validLimitSide } from "@/core/application/scanner/supply-demand-scan-service";
+import { setupSignature } from "@/core/domain/analysis/setup-signature";
 import { createScanCache } from "@/core/application/scanner/scan-cache";
 import { emaSeries, rsiSeries } from "@/core/domain/analysis/analysis-engine";
 import {
@@ -52,34 +55,38 @@ export async function runScanner(
 ): Promise<ScanResult> {
   const errors: string[] = [];
   const sources = sourcesForMarketData(marketData);
-  const stored = options.activeSetups
-    ? await options.activeSetups.loadActive(symbols)
-    : [];
-  const active = new Map(stored.map((entry) => [entry.symbol, entry]));
-  const tickersBySource = createTickerBatches(sources, symbols);
+  const signal = AbortSignal.timeout(40_000);
+  // With a publication store, only committed slots are selectable. A symbol
+  // can have distinct 15m, 1H and 4H plans with different directions or feeds.
+  const slots: { symbol: string; held?: ActiveSetup }[] = options.activeSetups
+    ? (await options.activeSetups.loadActive(symbols, signal)).map((held) => ({ symbol: held.symbol, held }))
+    : symbols.map((symbol) => ({ symbol }));
+  const tickersBySource = createTickerBatches(sources, symbols, signal);
   const results = await mapConcurrent(
-    symbols,
-    async (symbol, idx) => {
+    slots,
+    async ({ symbol, held }, idx) => {
       try {
         // A published setup is read on its own chart, so this page cannot
         // disagree with the board about which trade a symbol is carrying.
-        const held = active.get(symbol);
+        if (held?.exchange === null) return null;
         const timeframe = held?.timeframe ?? SCAN_TIMEFRAME;
         // A held plan is replayed from the bar its zone formed on, so the
         // window has to reach that far back; without it this page read the
         // same setup differently from the board.
         const limit = held ? publishedScanLimit(held.zoneBaseTime, timeframe) : ZONE_SCAN_WINDOW;
-        const { candles: recent, ticker, marketData: pinned } = await loadMarketSnapshot(sources, { symbol, timeframe, limit }, held?.exchange ?? undefined, tickersBySource);
-        const candles = held ? await extendPublishedHistory(pinned, { symbol, timeframe, limit }, recent, held.zoneBaseTime) : recent;
-        if (!candles.length) throw new Error("Published setup history incomplete");
+        const query = { symbol, timeframe, limit, signal };
+        const { candles, ticker, exchange, marketData: pinned } = await loadMarketSnapshot(
+          sources, query, held?.exchange ?? undefined, tickersBySource,
+        );
+        const history = held ? await extendPublishedHistory(pinned, query, candles, held.zoneBaseTime) : candles;
+        const replay = held ? await verifiedHistory(pinned, history, held, signal) : history;
+        if (!replay.length) throw new Error("Published setup history incomplete");
         const sd = detectSupplyDemand(candles);
-        const published = held
-          ? readPublishedSetup(candles, held, candles[candles.length - 1]?.close ?? held.entry, { evaluateLifecycle: held.exchange !== null }).setup
-          : null;
+        const published = held ? readPublishedSetup(replay, held, replay.at(-1)!.close).setup : null;
         // A missing/finished held plan is not permission to substitute a newly
         // detected trade on this board before the publisher commits it.
         const setup = held ? published : sd.setup;
-        if (!setup) return null;
+        if (!setup || (exchange === "bitunix" && setup.status === "Limit Order" && !validLimitSide(setup, ticker.lastPrice))) return null;
 
         const price = ticker.lastPrice;
         const base = symbol.replace(/USDT$/, "");
@@ -96,6 +103,7 @@ export async function runScanner(
 
         return {
           value: {
+            ...(held ? { signature: setupSignature(held) } : {}),
             rank: idx + 1,
             pair: {
               symbol,
@@ -127,8 +135,8 @@ export async function runScanner(
           error: null,
           symbol,
         };
-      } catch (error) {
-        return { value: null, error, symbol };
+      } catch {
+        return { value: null, error: "Market data unavailable", symbol };
       }
     },
     8,
@@ -139,9 +147,7 @@ export async function runScanner(
     if (!result) return;
     if (result.value) opportunities.push(result.value);
     if (result.error) {
-      errors.push(
-        `${result.symbol}: ${result.error instanceof Error ? result.error.message : String(result.error)}`,
-      );
+      errors.push(`${result.symbol}: ${result.error}`);
     }
   });
 
@@ -154,7 +160,7 @@ export async function runScanner(
     opportunities,
     total: opportunities.length,
     scannedAt: new Date().toISOString(),
-    errors,
+    errors: [...new Set(errors)],
   };
 }
 

@@ -66,6 +66,20 @@ test("dashboard chart requests the exact setup selected in a screener row", () =
   assert.equal(page.calls.at(-1)?.[4], signature);
 });
 
+test("dashboard interval switching drops the other interval's signature and restores the selected plan on return", () => {
+  const page = harness("src/presentation/features/dashboard/dashboard-client.tsx");
+  const signature = "HYPEUSDT|15m|long|1795437000";
+  const tree = page.render();
+  (find(tree, "SignalsBoard")!.props.onSelect as (coin: string, tf: string, id: string) => void)("HYPEUSDT", "15m", signature);
+  (find(page.render(), "AnalysisView")!.props.onTimeframeChange as (tf: string) => void)("1H");
+  page.render();
+  assert.equal(page.calls.at(-1)?.[1], "1H");
+  assert.equal(page.calls.at(-1)?.[4], undefined);
+  (find(page.render(), "AnalysisView")!.props.onTimeframeChange as (tf: string) => void)("15m");
+  page.render();
+  assert.equal(page.calls.at(-1)?.[4], signature);
+});
+
 test("standalone analysis retains the publication identity from its screener link", () => {
   const page = harness("src/presentation/features/analysis/analysis-client.tsx");
   page.props.initialSignature = "ZECUSDT|15m|short|1795437000";

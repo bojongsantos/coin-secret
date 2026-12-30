@@ -4,7 +4,7 @@ import { signalsSnapshotStore } from "@/infrastructure/persistence/signals-snaps
 import { marketData } from "@/infrastructure/market-data/market-data-provider";
 
 export interface SignalsPublication {
-  status: "fresh" | "stale" | "overdue" | "expired" | "invalid" | "missing" | "unavailable" | "in-progress";
+  status: "fresh" | "stale" | "overdue" | "expired" | "partial" | "invalid" | "missing" | "unavailable" | "in-progress";
   durable: boolean;
   verified: boolean;
   scannedAt: string | null;
@@ -25,10 +25,11 @@ export async function readSignalsPublication(minimumScannedAt?: string): Promise
     const scanned = Date.parse(snapshot.result.scannedAt);
     const age = Date.now() - scanned;
     if (age < 0) return { ...base, status: "invalid" };
-    const status = age > 3_600_000 ? "expired" : age > 2_700_000 ? "overdue" : age >= 60_000 ? "stale" : "fresh";
+    const partial = Boolean(snapshot.result.errors?.length);
+    const status = age > 3_600_000 ? "expired" : age > 2_700_000 ? "overdue" : partial ? "partial" : age >= 60_000 ? "stale" : "fresh";
     const minimum = minimumScannedAt === undefined ? scanned : Date.parse(minimumScannedAt);
     return { ...base, status, durable: true,
-      verified: age <= 2_700_000 && Number.isFinite(minimum) && scanned >= minimum,
+      verified: !partial && age <= 2_700_000 && Number.isFinite(minimum) && scanned >= minimum,
       scannedAt: snapshot.result.scannedAt, ageSeconds: Math.floor(age / 1000) };
   } catch {
     console.warn("[signals.publication]", { operation: "read", status: "unavailable" });

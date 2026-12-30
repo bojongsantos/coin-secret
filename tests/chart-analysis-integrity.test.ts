@@ -48,6 +48,25 @@ function analyze(published: PublishedSetup | null, options: AnalysisOptions = {}
   return buildAnalysisResult("BTCUSDT", "BTC", "USDT", "15m", "Binance", tape, currentTicker, published, "en", { computePerformance: false, ...options });
 }
 
+test("price changes in the breakdown stay anchored to the original entry on either side", () => {
+  const options = { publishedOnly: true, showPublishedOutcome: true, verificationPending: true };
+  for (const direction of ["long", "short"] as const) {
+    const long = direction === "long";
+    const plan = { ...held, direction, target1: long ? 11_000 : 9_000, target2: long ? 12_000 : 8_000,
+      stopLoss: long ? 9_000 : 11_000 };
+    for (const lastPrice of [8_500, 10_500, 12_500]) {
+      const result = analyze(plan, options, candles, { ...ticker, lastPrice });
+      assert.deepEqual(result.levels.map(level => level.price), [plan.entry, plan.target1, plan.target2, plan.stopLoss]);
+      assert.deepEqual(result.levels.map(level => level.changeFromPrice), long ? [0, 10, 20, -10] : [0, -10, -20, 10]);
+      assert.equal(result.pattern.status, "Verification pending");
+      assert.match(result.reasoning[0].points.join(" "), /awaiting verification/);
+      assert.doesNotMatch(result.reasoning[0].points.join(" "), /is active|Limit Order|has ended/);
+    }
+    const done = analyze({ ...plan, status: "Target 2 reached" }, options);
+    assert.equal(done.pattern.status, "Target 2 reached");
+  }
+});
+
 test("an unavailable published plan never silently becomes the local detector's plan", () => {
   assert.notEqual(analyze(null).pattern.name, "No Zone Setup", "the local detector must offer a conflicting fallback");
   const result = analyze(null, { publishedOnly: true });

@@ -164,21 +164,23 @@ export function traceSetupLifecycle(
       continue;
     }
 
-    if (target1Index === null && reached(candle, plan.target1)) target1Index = i;
-
     // A bar that touches both the stop and the second target is resolved
     // against the trade, for the same reason as the fill bar.
     if (stoppedOn(candle)) {
       stopIndex = i;
       break;
     }
+    if (target1Index === null && reached(candle, plan.target1)) target1Index = i;
     if (reached(candle, plan.target2)) {
       target2Index = i;
       break;
     }
   }
 
-  if (publishedAt !== undefined && filledIndex === null && (long ? price <= plan.entry : price >= plan.entry)) {
+  // The last closed price may predate publication. It cannot cancel an
+  // order that first went live on the next, still incomplete bar.
+  if (publishedAt !== undefined && (candles.at(-1)?.time ?? -Infinity) >= publishedAt &&
+      filledIndex === null && (long ? price <= plan.entry : price >= plan.entry)) {
     missed = true;
   }
 

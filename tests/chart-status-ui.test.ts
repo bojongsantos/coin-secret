@@ -76,6 +76,12 @@ test("optional history failure keeps a neutral accessible status and retry witho
   assert.equal(api.ChartDataStatus({ ...base, historyError: null }), null);
 });
 
+test("held and retained plans explain that their recorded prices remain visible", () => {
+  assert.match(text({ setupState: "verifying" }), /awaiting verification.*original levels/);
+  assert.match(text({ setupState: "unavailable", retained: true }), /could not be verified.*last saved levels/);
+  assert.doesNotMatch(text({ setupState: "unavailable", retained: true }), /hidden/);
+});
+
 test("unknown legacy provenance displays paused outcome evaluation", () => {
   assert.match(text({ setupState: "legacy" }), /no recorded source.*stored status is unverified.*evaluation is paused/);
   assert.match(textOf(api.ChartDataStatus({ ...base, setupState: "legacy", historyError: "History timed out." }), true), /no recorded source.*evaluation is paused/);

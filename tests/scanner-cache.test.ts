@@ -56,8 +56,9 @@ for (const [name, scan] of [["opportunities", runScannerCached], ["signals", run
     assert.notEqual(otherStore, originalStore);
     assert.notEqual(otherMarket, originalStore);
     await Promise.all([otherStore, otherMarket, originalStore]);
-    assert.equal(firstMarket.calls(), 4);
-    assert.equal(secondMarket.calls(), 1);
+    // The standalone opportunities board skips provider calls when there are no publications.
+    assert.equal(firstMarket.calls(), name === "opportunities" ? 1 : 4);
+    assert.equal(secondMarket.calls(), name === "opportunities" ? 0 : 1);
   });
 
   test(`${name}: a forced refresh replaces a valid cache, and expired results are rescanned`, async (t) => {

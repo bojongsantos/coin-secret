@@ -127,13 +127,13 @@ export const MESSAGES = {
   "theme.label": { id: "Tema", en: "Theme" },
 
   // --------------------------------------------------------------- dashboard
-  "dashboard.topSetups": { id: "Top Setup Hari Ini", en: "Today's Top Setups" },
+  "dashboard.topSetups": { id: "Peluang Teratas", en: "Top Opportunities" },
   "dashboard.marketOverview": { id: "Ringkasan Pasar", en: "Market Overview" },
 
   "dashboard.scanning": { id: "Memindai…", en: "Scanning…" },
   "dashboard.noSetups": {
-    id: "Belum ada setup yang lolos ambang hari ini.",
-    en: "No setup has cleared today's threshold yet.",
+    id: "Belum ada setup yang menunggu entry.",
+    en: "No setups are awaiting entry right now.",
   },
   "dashboard.noneAboveThreshold": {
     id: "Belum ada setup dengan confidence di atas {threshold}%.",
@@ -174,6 +174,7 @@ export const MESSAGES = {
   "pattern.No Zone Setup": { id: "Belum Ada Setup Zona", en: "No Zone Setup" },
 
   // ------------------------------------------------------------------ status
+  "status.Verification pending": { id: "Menunggu verifikasi", en: "Verification pending" },
   "status.Limit Order": { id: "Limit Order", en: "Limit Order" },
   "status.Filled": { id: "Terisi", en: "Filled" },
   "status.Running": { id: "Berjalan", en: "Running" },
@@ -186,6 +187,7 @@ export const MESSAGES = {
   "plan.tradingPlan": { id: "Rencana Trading", en: "Trading Plan" },
   "plan.confidence": { id: "CONFIDENCE", en: "CONFIDENCE" },
   "plan.riskLevel": { id: "TINGKAT RISIKO", en: "RISK LEVEL" },
+  "plan.priceChangeFromEntry": { id: "Persentase perubahan harga dari entry", en: "Price change from entry (%)" },
   "plan.breakdown": { id: "RINCIAN TRADE", en: "TRADE BREAKDOWN" },
   "plan.entry": { id: "Entry", en: "Entry" },
   "plan.target1": { id: "Target 1", en: "Target 1" },
@@ -216,6 +218,14 @@ export const MESSAGES = {
   "chart.historyUnavailable": { id: "Riwayat candle belum selesai dimuat; chart saat ini tetap tersedia.", en: "Historical candles could not finish loading; current chart remains available." },
   "chart.setupLoading": { id: "Memeriksa rencana trading yang diterbitkan…", en: "Checking the published trading plan…" },
   "chart.setupLocal": { id: "Analisis belum diterbitkan. Belum ada rencana trading terbit untuk coin ini.", en: "Unpublished analysis. No published trading plan is available for this coin." },
+  "chart.setupVerifying": {
+    id: "Status setup masih menunggu verifikasi. Level entry, target, dan stop loss tetap sesuai rencana awal.",
+    en: "Setup status is awaiting verification. Entry, targets and stop loss still show the original levels.",
+  },
+  "chart.setupRetained": {
+    id: "Status terbaru belum dapat diverifikasi. Grafik menampilkan level terakhir yang tersimpan.",
+    en: "The latest status could not be verified. The chart shows the last saved levels.",
+  },
   "chart.setupUnavailable": { id: "Rencana trading belum dapat diverifikasi. Level trading disembunyikan sampai verifikasi berhasil.", en: "The trading plan could not be verified. Trade levels are hidden until verification succeeds." },
   "chart.setupMismatched": { id: "Rencana trading terbit menggunakan timeframe lain. Pilih timeframe rencana untuk melihat levelnya.", en: "The published trading plan uses another timeframe. Select that timeframe to view its levels." },
   "chart.setupLegacy": { id: "Sumber setup lama belum tercatat. Status tersimpan belum terverifikasi; evaluasi hasil live ditangguhkan.", en: "This older setup has no recorded source. Its stored status is unverified; live outcome evaluation is paused." },
@@ -300,6 +310,31 @@ export const MESSAGES = {
   "capability.full": { id: "Akses penuh", en: "Full access" },
 
   // ----------------------------------------------------------------- signals
+  "signals.filter.all": { id: "Semua", en: "All" },
+  "signals.filter.ready": { id: "Siap Entry", en: "Ready for Entry" },
+  "signals.filter.near": { id: "Dekat Entry", en: "Near Entry" },
+  "signals.filter.running": { id: "Berjalan", en: "Running" },
+  "signals.filter.target": { id: "TP1 Tercapai", en: "TP1 Reached" },
+  "signals.archive.empty": { id: "Belum ada setup di sini.", en: "No setups here yet." },
+  "signals.archive.error": { id: "Riwayat belum bisa dimuat.", en: "Could not load history." },
+  "signals.archive.published": { id: "Terbit", en: "Published" },
+  "signals.archive.info": { id: "Setup selesai, diurutkan menurut waktu terbit (WIB).", en: "Closed setups by publication time (GMT+7)." },
+  "signals.archive.missed": { id: "Setup yang berakhir tanpa entry terkonfirmasi. Waktu terbit dalam WIB.", en: "Setups that ended without confirmed entry. Publication times in GMT+7." },
+  "signals.archive.previous": { id: "Sebelumnya", en: "Previous" },
+  "signals.archive.next": { id: "Berikutnya", en: "Next" },
+  "signals.filter.history": { id: "Riwayat", en: "History" },
+  "signals.filter.missed": { id: "Terlewat", en: "Missed" },
+  "signals.filterHint": {
+    id: "Harga saat pemindaian berjarak maksimal {percent}% dari entry.",
+    en: "The last scanned price was within {percent}% of entry.",
+  },
+  "signals.filteredEmpty": { id: "Tidak ada setup yang sesuai.", en: "No matching setups." },
+  "signals.verifying": { id: "Menunggu verifikasi", en: "Verification pending" },
+  "signals.delayed": { id: "Data tertunda. Pemindaian terakhir {time}.", en: "Delayed data. Last scan at {time}." },
+  "signals.expired": {
+    id: "Peluang entry disembunyikan hingga data diperbarui.",
+    en: "Entry opportunities are hidden until data updates.",
+  },
   "signals.longSetup": { id: "Setup Long", en: "Long Setup" },
   "signals.shortSetup": { id: "Setup Short", en: "Short Setup" },
   "signals.locked": { id: "Signal Terkunci", en: "Signal Locked" },

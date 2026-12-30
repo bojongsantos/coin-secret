@@ -68,7 +68,7 @@ test("all 180 default symbols retain their rankings and access filtering within 
     fetchTickers24h: async (symbols) => symbols.map(ticker),
   };
   const expected = await runSdScan(baselinePort, DEFAULT_WATCHLIST);
-  assert.equal(expected.demand.length + expected.supply.length, DEFAULT_WATCHLIST.length);
+  assert.equal(expected.demand.length + expected.supply.length, DEFAULT_WATCHLIST.length * 2);
 
   t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
   t.mock.method(AbortSignal, "timeout", (ms: number) => {
@@ -152,7 +152,7 @@ test("the shared deadline cancels stalled reads and cannot begin publishing comp
   await new Promise<void>((resolve) => setImmediate(resolve));
   controller.abort(new DOMException("Timed out", "TimeoutError"));
   await assert.rejects(pending, (error) => error === controller.signal.reason);
-  assert.deepEqual(persistenceCandidates, ["GOODUSDT"], "only completed market candidates can reach the writer");
+  assert.deepEqual(persistenceCandidates, ["GOODUSDT", "GOODUSDT"], "only completed market candidates can reach the writer");
   assert.deepEqual(persisted, [], "the deadline prevents even valid candidates from starting new database writes after expiry");
   assert.ok(queried.length < 21, "queued symbols do not dispatch more exchange calls after cancellation");
 });

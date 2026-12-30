@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import * as filters from "@/core/domain/analysis/signal-filters";
 import * as signatures from "@/core/domain/analysis/setup-signature";
 import * as lifecycle from "@/core/domain/analysis/setup-lifecycle";
 import { translate } from "@/shared/i18n/messages";
@@ -43,6 +44,9 @@ function load(path: string, dependencies: Record<string, unknown>, globals: Reco
 
 function ui() {
   const deps: Record<string, unknown> = {
+    react: { useState: (initial: unknown) => [initial, () => undefined] },
+    "@/core/domain/analysis/signal-filters": filters,
+    "./signal-history": { SignalHistory: "signal-history" },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "next/link": { default: "link" },
     "next/navigation": { usePathname: () => "/dashboard" },
@@ -124,6 +128,63 @@ test("Top Setups distinguishes failed fetching from a successful empty scan", ()
   const props = { setups: [], loading: false, activeSymbol: null, onSelect() {} };
   assert.doesNotMatch(textOf(api.TopSetupsStrip({ ...props, error: "Check your connection.", onRetry() {} })), /No setup/i);
   assert.match(textOf(api.TopSetupsStrip(props)), /No setup/i);
+});
+
+test("Signals filters by verified status, changes counts and opens the exact timeframe", () => {
+  let selected = "all";
+  const api = load("src/presentation/features/signals/signals-board.tsx", {
+    ...ui(),
+    react: { useState: () => [selected, (next: string) => { selected = next; }] },
+    "@/presentation/features/access/plan-provider": { usePlan: () => ({ authenticated: true, canAccess: () => true }) },
+  });
+  const hit = { symbol: "BTCUSDT", base: "BTC", entry: 100, zoneBaseTime: 900, direction: "long",
+    confidence: 80, exchange: "bitunix", volume24h: 10, change24h: 1, timeframe: "15m", status: "Limit Order" };
+  const props = {
+    market: [{ symbol: hit.symbol, exchange: "bitunix", price: 101 }],
+    demand: [hit, { ...hit, timeframe: "1H", status: "Filled" }, { ...hit, verificationPending: true, zoneBaseTime: 1800 }],
+    supply: [], loading: false, error: null, onRefresh() {},
+  };
+  const click = (tree: unknown, label: string) => {
+    const button = nodesOf(tree).find((node) => node.type === "button" && textOf(node) === label);
+    assert.ok(button);
+    (button.props.onClick as () => void)();
+  };
+  const rows = (tree: unknown) => nodesOf(tree).filter((node) => node.type === "link");
+  const initial = api.SignalsBoard(props);
+  assert.match(textOf(initial), /Verification pending/);
+  assert.equal(rows(initial).length, 3);
+  click(initial, "Near Entry");
+  const near = api.SignalsBoard(props);
+  assert.match(textOf(near), /within 1% of entry/);
+  assert.equal(rows(near).length, 1);
+  assert.match(decodeURIComponent(String(rows(near)[0].props.href)), /BTCUSDT\|15m\|long\|900$/);
+  const expired = api.SignalsBoard({ ...props, expired: true, stale: true });
+  assert.equal(rows(expired).length, 0);
+  assert.match(textOf(expired), /hidden until data updates/);
+  click(near, "Running");
+  const running = api.SignalsBoard(props);
+  assert.equal(rows(running).length, 1);
+  assert.match(decodeURIComponent(String(rows(running)[0].props.href)), /BTCUSDT\|1H\|long\|900$/);
+  click(running, "Missed");
+  const missed = api.SignalsBoard(props);
+  assert.equal(nodesOf(missed).find((node) => node.type === "signal-history")?.props.missedOnly, true);
+  assert.equal(rows(missed).length, 0);
+  click(missed, "History");
+  assert.equal(nodesOf(api.SignalsBoard(props)).find((node) => node.type === "signal-history")?.props.missedOnly, false);
+});
+
+test("Top Opportunities marks only the selected interval and hides expired highlights", () => {
+  const api = load("src/presentation/features/dashboard/top-setups-strip.tsx", ui());
+  const hit = { symbol: "BTCUSDT", base: "BTC", entry: 100, zoneBaseTime: 900, direction: "long",
+    confidence: 80, exchange: "bitunix", timeframe: "15m", status: "Limit Order" };
+  const props = { setups: [{ hit }, { hit: { ...hit, timeframe: "1H" } }], loading: false,
+    activeSignature: "BTCUSDT|1H|long|900", onSelect() {} };
+  const buttons = nodesOf(api.TopSetupsStrip(props)).filter((node) => node.type === "button");
+  assert.equal(buttons.length, 2);
+  assert.deepEqual(buttons.map(({ props }) => props["aria-pressed"]), [false, true]);
+  const expired = api.TopSetupsStrip({ ...props, expired: true });
+  assert.doesNotMatch(textOf(expired), /BTC/);
+  assert.match(textOf(expired), /hidden until data updates/);
 });
 
 test("healthy snapshots stay quiet; idle retained snapshots expose stale and retry without a warning banner", () => {
@@ -310,6 +371,7 @@ function chartHarness(options: { available?: boolean; deferKlines?: boolean } = 
   const timer = (callback: () => void, delay: number) => { timers.set(++timerId, { callback, delay }); return timerId; };
   const candles = [{ time: 1, open: 1, high: 2, low: 1, close: 2, volume: 10 }];
   const api = load("src/presentation/hooks/use-live-analysis.ts", {
+    "@/core/domain/analysis/signal-filters": filters,
     react: {
       useState: (initial: unknown) => [initial, () => undefined],
       useRef: (initial: unknown) => ({ current: initial }),

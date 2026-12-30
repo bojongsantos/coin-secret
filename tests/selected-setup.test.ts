@@ -27,10 +27,14 @@ const selected = { symbol, timeframe: "15m", direction: "long", entry: 64.0275, 
 test("a selected cancelled screener setup is read by exact identity instead of replaced by the current symbol plan", async () => {
   const calls: string[] = [];
   const api = source("src/app/api/setup/route.ts", {
+    "@/infrastructure/market-data/bitunix-monitor": { quoteMonitor: { pending: () => false } },
     "@/core/domain/market/symbol": { normalizeUsdtSymbol: (value: string) => value.toUpperCase() },
     "@/core/domain/analysis/setup-signature": signatures,
     "@/infrastructure/persistence/active-setup-store": { activeSetupStore: {
-      loadActive: async () => { calls.push("active"); return [{ ...selected, status: "Running", entry: 99 }]; },
+      loadActive: async () => { calls.push("active"); return [
+        { ...selected, status: "Running", entry: 99 },
+        { ...selected, status: "Filled", timeframe: "1H", entry: 77 },
+      ]; },
       loadPublished: async (requested: string, key: string) => { calls.push(`${requested}:${key}`); return key === signature ? selected : null; },
     } },
     "@/shared/server/http": { HttpError, apiError: (error: HttpError) => Response.json({ error: error.code }, { status: error.status }) },
@@ -46,6 +50,10 @@ test("a selected cancelled screener setup is read by exact identity instead of r
   }
   const ordinary = await api(new Request(`https://coinsecret.io/api/setup?symbol=${symbol}`));
   assert.equal((await ordinary.json()).setup.entry, 99);
+  const hourly = await api(new Request(`https://coinsecret.io/api/setup?symbol=${symbol}&tf=1H`));
+  assert.equal((await hourly.json()).setup.entry, 77);
+  const fallback = await api(new Request(`https://coinsecret.io/api/setup?symbol=${symbol}&tf=4H`));
+  assert.equal((await fallback.json()).setup.entry, 99);
 });
 
 test("identity lookup reads the exact published row from the isolated read pool, including its terminal status", async () => {

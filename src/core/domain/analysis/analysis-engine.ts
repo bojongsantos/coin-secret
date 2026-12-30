@@ -224,13 +224,15 @@ export function buildReasoning(candles: Candle[], ctx: ReasoningContext): Reason
         ? "supply"
         : null;
 
+  const verifying = status === "Verification pending";
+  const zoneMessage = verifying ? "summary.zonePending" : isTerminalSetupStatus(status ?? "") ? "summary.zoneClosed" : "summary.zoneActive";
   return [
     {
       id: "summary",
       title: line("section.summary"),
       points: [
         summaryZone
-          ? line(isTerminalSetupStatus(status ?? "") ? "summary.zoneClosed" : "summary.zoneActive", {
+          ? line(zoneMessage, {
               zone: line(summaryZone === "demand" ? "word.demand" : "word.supply"),
               pair: ctx.pair ?? line("word.asset"),
               direction: line(isLong ? "word.long" : "word.short"),
@@ -252,7 +254,7 @@ export function buildReasoning(candles: Candle[], ctx: ReasoningContext): Reason
               support: formatPrice(support ?? 0),
               resistance: formatPrice(resistance ?? 0),
             }),
-        status ? line("summary.status", { status }) : "",
+        status && !verifying ? line("summary.status", { status }) : "",
       ].filter(Boolean),
     },
     {
@@ -351,6 +353,8 @@ export function buildPerformance(candles: Candle[]): PerformanceStats {
 export interface AnalysisOptions {
   /** Hide local substitutes while a published trading plan is being verified. */
   publishedOnly?: boolean;
+  /** Keep published levels but withhold the status pending exchange confirmation. */
+  verificationPending?: boolean;
   /** Preserve recorded status until the plan's own complete tape is available. */
   evaluateLifecycle?: boolean;
   /** Live charts do not display the historical backtest probability. */
@@ -385,7 +389,7 @@ export function buildAnalysisResult(
 
   const detected = detectSupplyDemand(candles);
   const reading = published ? readPublishedSetup(candles, published, price, {
-    evaluateLifecycle: options.evaluateLifecycle, includeTerminal: options.showPublishedOutcome,
+    evaluateLifecycle: options.verificationPending ? false : options.evaluateLifecycle, includeTerminal: options.showPublishedOutcome,
   }) : null;
   // A missing or finished published plan never silently becomes a different
   // detector-generated plan while the client is waiting for the server.
@@ -495,7 +499,7 @@ export function buildAnalysisResult(
       label: "Target 1",
       shortLabel: "T1",
       price: setup.target1,
-      changeFromPrice: pct(setup.target1, price),
+      changeFromPrice: pct(setup.target1, setup.entry),
       filled: false,
     },
     {
@@ -503,7 +507,7 @@ export function buildAnalysisResult(
       label: "Target 2",
       shortLabel: "T2",
       price: setup.target2,
-      changeFromPrice: pct(setup.target2, price),
+      changeFromPrice: pct(setup.target2, setup.entry),
       filled: false,
     },
     {
@@ -511,13 +515,14 @@ export function buildAnalysisResult(
       label: "Invalidation (SL)",
       shortLabel: "SL",
       price: setup.stopLoss,
-      changeFromPrice: pct(setup.stopLoss, price),
+      changeFromPrice: pct(setup.stopLoss, setup.entry),
       filled: false,
     },
   ];
 
   const bullish = setup.direction === "long";
-  const status = setup.status || "Limit Order";
+  const pending = options.verificationPending && reading?.setup && !isTerminalSetupStatus(setup.status);
+  const status = pending ? "Verification pending" : setup.status || "Limit Order";
 
   const zoneLabel = setup.zone.type === "demand" ? "Demand Zone" : "Supply Zone";
   const patternSummary: PatternSummary = {

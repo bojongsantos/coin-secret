@@ -7,23 +7,24 @@ import type { MessageKey } from "@/shared/i18n/messages";
 
 type ChartDataStatusProps = Pick<LiveAnalysis,
   "connectionState" | "exchange" | "lastUpdated" | "setupState" | "setupError" | "retry"
-> & { historyError?: string | null };
+> & { historyError?: string | null; retained?: boolean };
 
 const SETUP_LABEL: Partial<Record<LiveAnalysis["setupState"], MessageKey>> = {
   missing: "chart.setupLocal",
+  verifying: "chart.setupVerifying",
   unavailable: "chart.setupUnavailable",
   mismatched: "chart.setupMismatched",
   legacy: "chart.setupLegacy",
 };
 
 /** A fresh price does not imply that the trading plan or its history is verified. */
-export function ChartDataStatus({ connectionState, setupState, setupError, historyError, retry }: ChartDataStatusProps) {
+export function ChartDataStatus({ connectionState, setupState, setupError, historyError, retry, retained }: ChartDataStatusProps) {
   const { t } = useT();
   const reconnecting = connectionState === "reconnecting";
   const delayed = connectionState === "delayed";
   const loading = reconnecting || setupState === "loading";
-  const warning = setupState === "unavailable" || setupState === "legacy" || setupState === "mismatched";
-  const setupLabel = SETUP_LABEL[setupState];
+  const warning = setupState === "verifying" || setupState === "unavailable" || setupState === "legacy" || setupState === "mismatched";
+  const setupLabel = retained && setupState === "unavailable" ? "chart.setupRetained" : SETUP_LABEL[setupState];
   const status = [
     reconnecting ? t("chart.connectionReconnecting") : delayed ? t("chart.connectionDelayed") : null,
     setupState === "loading" ? t("chart.setupLoading") : null,

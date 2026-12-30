@@ -14,6 +14,7 @@ import * as recovery from "@/core/application/market-data/live-recovery";
 import * as sources from "@/core/application/market-data/source-selection";
 import * as failures from "@/shared/lib/read-failure";
 import * as lifecycle from "@/core/domain/analysis/setup-lifecycle";
+import * as filters from "@/core/domain/analysis/signal-filters";
 import * as signatures from "@/core/domain/analysis/setup-signature";
 
 const candle = (time: number): Candle => ({ time, open: 100, high: 103, low: 99, close: 101, volume: 10 });
@@ -70,6 +71,7 @@ function hookHarness() {
   let failBinance = false;
   let failKlines = false;
   let failTicker = false;
+  let quote = 101;
   let omitRecoveryCandle = false;
   let holdKlines: ReturnType<typeof deferred<Candle[]>> | null = null;
   const slots: Array<unknown> = [];
@@ -95,7 +97,7 @@ function hookHarness() {
         reads.push({ exchange, symbol: requested });
         if (exchange === "binance" && failBinance) throw new Error("Binance unavailable");
         if (failTicker) { failTicker = false; throw new Error("Ticker unavailable"); }
-        return ticker(requested);
+        return { ...ticker(requested), lastPrice: quote };
       },
       fetchKlines: async (query) => {
         reads.push({ exchange, query, symbol: query.symbol });
@@ -112,7 +114,7 @@ function hookHarness() {
       },
     };
   }
-  const sourceList = [{ exchange: "binance", marketData: provider("binance") }, { exchange: "bybit", marketData: provider("bybit") }];
+  const sourceList = [{ exchange: "binance", marketData: provider("binance") }, { exchange: "bybit", marketData: provider("bybit") }, { exchange: "bitunix", marketData: provider("bitunix") }];
   const exports: Record<string, unknown> = {};
   runInNewContext(ts.transpileModule(readFileSync("src/presentation/hooks/use-live-analysis.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -134,6 +136,7 @@ function hookHarness() {
       "@/core/domain/market/timeframe": timeframes,
       "@/core/domain/market/candles": candleOperations,
       "@/core/domain/analysis/setup-lifecycle": lifecycle,
+      "@/core/domain/analysis/signal-filters": filters,
       "@/core/domain/analysis/setup-signature": signatures,
       "@/core/domain/analysis/analysis-engine": { buildAnalysisResult: (requested: string, _base: string, _quote: string, interval: string, exchange: string, candles: Candle[], latestTicker: ReturnType<typeof ticker>, setup: unknown, _locale: unknown, options: Record<string, unknown>) => { engine.push({ symbol: requested, timeframe: interval, exchange, candles, ticker: latestTicker, setup, options }); return { pair: { symbol: requested }, pattern: { status: analysisStatus }, chartData: { candles } }; } },
       "@/infrastructure/market-data/market-data-provider": { marketDataSources: sourceList },
@@ -172,6 +175,7 @@ function hookHarness() {
     setupReads: () => setupReads,
     historyReads: () => historyReads,
     historyResponse: (callback: (options: LoadHistoryOptions) => Promise<HistoryLoad>) => { nextHistory = callback; },
+    setPrice: (value: number) => { quote = value; },
     setPlan: (value: unknown) => { plan = value; },
     setupResponse: (callback: (signal: AbortSignal) => Promise<unknown>) => { nextSetup = callback; },
     bybitOnly: () => { failBinance = true; },
@@ -186,6 +190,58 @@ function hookHarness() {
     stop: () => { for (const slot of slots) (slot as { cleanup?: () => void })?.cleanup?.(); },
   };
 }
+
+test("a held Bitunix setup waits for verification, then refreshes the same plan within 15 seconds", async () => {
+  const h = hookHarness();
+  const plan = { ...published("ZECUSDT"), exchange: "bitunix" };
+  h.setPlan({ ...plan, verificationPending: true });
+  await h.flush();
+  assert.equal(h.view().setupState, "verifying");
+  assert.equal(h.engine.at(-1)?.options.verificationPending, true);
+  assert.equal(h.engine.at(-1)?.options.evaluateLifecycle, false);
+  assert.equal((h.engine.at(-1)?.setup as typeof plan).entry, plan.entry);
+  assert.equal(h.dispatched.length, 0);
+  h.setPlan(plan);
+  await h.advance(15_000);
+  assert.equal(h.setupReads(), 2);
+  assert.equal(h.view().setupState, "published");
+  assert.equal(h.engine.at(-1)?.options.verificationPending, false);
+  assert.equal(h.engine.at(-1)?.options.evaluateLifecycle, false);
+  h.stop();
+});
+
+test("a Bitunix ticker touching entry, TP1, TP2 or SL cannot confirm a fill or exit", async () => {
+  for (const direction of ["long", "short"]) {
+    const long = direction === "long";
+    const plan = { ...published("ZECUSDT"), direction, exchange: "bitunix",
+      target1: long ? 110 : 90, target2: long ? 120 : 80, stopLoss: long ? 90 : 110 };
+    for (const [status, quote] of [
+      ["Limit Order", plan.entry], ["Limit Order", plan.target1], ["Running", plan.target1],
+      ["Filled", plan.stopLoss], ["Target 1 reached", plan.target2], ["Target 1 reached", plan.stopLoss],
+    ] as const) {
+      const h = hookHarness();
+      h.setPlan({ ...plan, status });
+      h.setPrice(long ? 101 : 99);
+      await h.flush();
+      assert.equal(h.view().setupState, "published");
+      h.setPrice(quote);
+      await h.advance(4_000);
+      assert.equal(h.view().setupState, "verifying");
+      assert.equal(h.engine.at(-1)?.options.verificationPending, true);
+      assert.equal(h.engine.at(-1)?.options.evaluateLifecycle, false);
+      assert.equal((h.engine.at(-1)?.setup as typeof plan).entry, 100);
+      assert.equal(h.dispatched.length, 0);
+      h.setPrice(long ? 101 : 99);
+      await h.advance(4_000);
+      assert.equal(h.view().setupState, "verifying", "a price reversal cannot confirm the outcome");
+      h.setPlan({ ...plan, status: "Target 2 reached" });
+      await h.advance(7_000);
+      assert.equal(h.view().setupState, "published");
+      assert.equal(h.engine.at(-1)?.options.verificationPending, false);
+      h.stop();
+    }
+  }
+});
 
 test("published metadata clears immediately on a coin switch and ignores late prior responses", async () => {
   const h = hookHarness(); h.setPlan(published("ZECUSDT", "1H")); await h.flush();

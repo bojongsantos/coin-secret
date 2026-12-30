@@ -17,6 +17,7 @@ import {
 import { buildAnalysisResult } from "@/core/domain/analysis/analysis-engine";
 import type { PublishedSetup } from "@/core/domain/analysis/supply-demand";
 import { isTerminalSetupStatus } from "@/core/domain/analysis/setup-lifecycle";
+import { needsQuoteVerification } from "@/core/domain/analysis/signal-filters";
 import { setupSignature } from "@/core/domain/analysis/setup-signature";
 import { isMarketExchange, type MarketExchange } from "@/core/domain/market/exchange";
 import { TIMEFRAME_SECONDS } from "@/core/domain/market/timeframe";
@@ -35,13 +36,8 @@ export const FALLBACK_POLL_MS = 4_000;
 /** Candles fed to the analysis engine. Older bars are for the chart only. */
 const ANALYSIS_WINDOW_SIZE = 1_000;
 
-/**
- * How often the chart re-reads the published plan.
- *
- * Matches the signals tables, so the status on the chart and the status in the
- * table change over within the same minute rather than drifting apart.
- */
-const PUBLISHED_REFRESH_MS = 60_000;
+/** Check the publication independently from the faster, price-only feed. */
+const PUBLISHED_REFRESH_MS = 15_000;
 
 /**
  * Minimum gap between chart repaints for live price movement.
@@ -55,8 +51,8 @@ const SETUP_TIMEOUT_MS = 10_000;
 const DELAYED_AFTER_MS = 15_000;
 
 export type ChartConnectionState = "live" | "polling" | "reconnecting" | "delayed";
-export type ChartSetupState = "loading" | "published" | "missing" | "unavailable" | "mismatched" | "legacy";
-type ChartPublishedSetup = PublishedSetup & { symbol: string; timeframe: Timeframe; status?: string };
+export type ChartSetupState = "loading" | "published" | "verifying" | "missing" | "unavailable" | "mismatched" | "legacy";
+type ChartPublishedSetup = PublishedSetup & { symbol: string; timeframe: Timeframe; verificationPending?: boolean };
 
 function parseSetup(payload: unknown, symbol: string, selectedSignature?: string): ChartPublishedSetup | null {
   if (!payload || typeof payload !== "object" || !("setup" in payload)) throw new SyntaxError("Missing setup response");
@@ -72,6 +68,7 @@ function parseSetup(payload: unknown, symbol: string, selectedSignature?: string
     || (setup.zoneTop as number) < (setup.zoneBottom as number)
     || (setup.exchange != null && !isMarketExchange(setup.exchange))
     || (setup.publishedAt !== undefined && (typeof setup.publishedAt !== "number" || !Number.isFinite(setup.publishedAt) || setup.publishedAt <= 0))
+    || (setup.verificationPending !== undefined && typeof setup.verificationPending !== "boolean")
     || (setup.status !== undefined && typeof setup.status !== "string")) {
     throw new SyntaxError("Invalid setup response");
   }
@@ -261,6 +258,17 @@ export function useLiveAnalysis(
       setConnectionState(hasFreshStream() ? "live" : "polling");
     }
 
+    // Inspect every quote before paint throttling can skip a short-lived
+    // crossing. Only a new publication read can confirm or clear the hold.
+    function observeQuote(price: number) {
+      const plan = publishedRef.current;
+      if (currentSetupState !== "published" || !plan?.status || plan.exchange !== selectedExchange) return;
+      if (needsQuoteVerification({ ...plan, status: plan.status }, price)) {
+        currentSetupState = "verifying";
+        setSetupState(currentSetupState);
+      }
+    }
+
     /** A plan request is bounded and single-flight, including manual retries. */
     function loadPublished(): Promise<void> {
       if (setupPending) return setupPending;
@@ -270,7 +278,7 @@ export function useLiveAnalysis(
         let nextDelay = PUBLISHED_REFRESH_MS;
         try {
           const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(SETUP_TIMEOUT_MS)]);
-          const selectionQuery = selectedSignature ? `&signature=${encodeURIComponent(selectedSignature)}` : "";
+          const selectionQuery = selectedSignature ? `&signature=${encodeURIComponent(selectedSignature)}` : `&tf=${timeframe}`;
           const response = await fetch(`/api/setup?symbol=${encodeURIComponent(symbol)}${selectionQuery}`, { cache: "no-store", signal });
           if (!response.ok) throw responseReadFailure(response.status, "Trading plan", response.headers.get("Retry-After"));
           const setup = parseSetup(await response.json(), symbol, selectedSignature);
@@ -281,7 +289,9 @@ export function useLiveAnalysis(
           setPublishedTimeframe(setup?.timeframe ?? null);
           publishedExchange = setup?.exchange ?? undefined;
           publishedRef.current = setup?.timeframe === timeframe ? setup : null;
-          currentSetupState = !setup ? "missing" : setup.timeframe !== timeframe ? "mismatched" : !setup.exchange ? "legacy" : "published";
+          currentSetupState = !setup ? "missing" : setup.timeframe !== timeframe ? "mismatched"
+            : !setup.exchange ? "legacy" : setup.verificationPending ? "verifying" : "published";
+          if (ticker) observeQuote(ticker.lastPrice);
           setSetupState(currentSetupState);
           if (setup?.exchange && selectedExchange && setup.exchange !== selectedExchange) {
             // A new published venue starts a fresh chart; never merge exchange tapes.
@@ -387,7 +397,11 @@ export function useLiveAnalysis(
         locale,
         // An absent published order permits candle/zone analysis, never a
         // retrospective local fill or target presented as a trading plan.
-        { publishedOnly: true, showPublishedOutcome: true, evaluateLifecycle: verified && currentSetupState === "published", computePerformance: false },
+        {
+          publishedOnly: true, showPublishedOutcome: true, computePerformance: false,
+          verificationPending: currentSetupState === "verifying" || currentSetupState === "unavailable",
+          evaluateLifecycle: selectedExchange !== "bitunix" && verified && currentSetupState === "published",
+        },
       );
       setAnalysis({ ...result, chartData: { ...result.chartData, candles } });
       const plan = publishedRef.current;
@@ -447,6 +461,7 @@ export function useLiveAnalysis(
         contiguous = !hasCandleGap(recent, timeframe);
         invalidate();
         ticker = snapshot.ticker;
+        observeQuote(ticker.lastPrice);
         if (contiguous) markFresh();
         else fail(new Error("Missing candle intervals"));
         render();
@@ -546,6 +561,7 @@ export function useLiveAnalysis(
           if (!needsReconciliation()) reconciliationVersion++;
           throw new Error("Missing candle intervals");
         }
+        observeQuote(latestTicker.lastPrice);
         ticker = pollingTicker ?? latestTicker;
         recent = next;
         reconciledVersion = reconciliation;
@@ -648,6 +664,7 @@ export function useLiveAnalysis(
           }
           if (update.ticker) {
             ticker = update.ticker;
+            observeQuote(ticker.lastPrice);
             streamTickerFreshAt = Date.now();
             if (polling) pollingTicker = update.ticker;
           }
@@ -733,6 +750,6 @@ export function useLiveAnalysis(
   return {
     analysis: enabled ? analysis : null, loading: enabled && loading, error: enabled ? error : null,
     streamStatus, connectionState, lastUpdated, exchange, setupState, setupError, retry,
-    history, loadMoreHistory, publishedTimeframe: enabled ? publishedTimeframe : null,
+    history, loadMoreHistory, publishedTimeframe: enabled && viewKey === renderedKey ? publishedTimeframe : null,
   };
 }

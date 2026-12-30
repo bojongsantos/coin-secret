@@ -10,7 +10,7 @@ import { SignalsBoard } from "@/presentation/features/signals/signals-board";
 import { Reveal } from "@/presentation/ui/reveal";
 
 function UnlockedSignals() {
-  const { result, loading, error, failedCount, refresh, stale, lastUpdated } = useSdScan();
+  const { result, loading, error, failedCount, refresh, stale, expired, lastUpdated } = useSdScan();
 
   return (
     <>
@@ -21,6 +21,8 @@ function UnlockedSignals() {
       ) : (
         <Reveal>
           <SignalsBoard
+            market={result?.market}
+            expired={expired}
             demand={result?.demand ?? []}
             supply={result?.supply ?? []}
             demandTotal={result?.demandTotal ?? 0}

@@ -24,8 +24,9 @@ const finite = z.number().finite();
 const price = finite.positive();
 const hitSchema = z.object({
   publishedAt: finite.positive().optional(),
-  exchange,
-  symbol: z.string(), base: z.string(), timeframe: z.enum(["15m", "1H"]),
+  lastPrice: price.optional(), verificationPending: z.literal(true).optional(),
+  exchange: exchange.nullable(),
+  symbol: z.string(), base: z.string(), timeframe: z.enum(["15m", "1H", "4H"]),
   zoneType: z.enum(["demand", "supply"]), strength: z.string(),
   confidence: finite.min(0).max(100), direction: z.enum(["long", "short"]),
   entry: price, target1: price, target2: price, stopLoss: price,
@@ -42,7 +43,8 @@ const snapshotSchema = z.object({
       volume24h: finite.nonnegative(), sparkline: z.array(price),
     })),
     demandTotal: finite.int().nonnegative(), supplyTotal: finite.int().nonnegative(),
-    scannedAt: z.iso.datetime(), errors: z.array(z.string()).length(0),
+    scanTimeframes: z.array(z.enum(["15m", "1H", "4H"])).optional(),
+    scannedAt: z.iso.datetime(), errors: z.array(z.string().max(128)),
   }),
 });
 
@@ -86,11 +88,26 @@ export function parseSignalsSnapshot(
   )) return;
   const market = new Map(snapshot.result.market.map((row) => [row.symbol, row]));
   const hits = [...snapshot.result.demand, ...snapshot.result.supply];
-  if (market.size !== snapshot.symbols.length || snapshot.result.market.length !== market.size
-    || snapshot.symbols.some((symbol) => !market.has(symbol))
-    || snapshot.result.market.some((row) => !availableExchanges.has(row.exchange))
-    || new Set(hits.map((hit) => hit.symbol)).size !== hits.length
-    || hits.some((hit) => market.get(hit.symbol)?.exchange !== hit.exchange)
+  const expected = new Set(snapshot.symbols);
+  const failed = new Set(snapshot.result.errors.map((error) => error.split(":", 1)[0]));
+  // A known unavailable window must not suppress healthy pairs. Unknown
+  // omissions, unexplained source changes and broad outages fail closed.
+  if (failed.size > expected.size * 0.1 || [...failed].some((symbol) => !expected.has(symbol))
+    || snapshot.result.market.length !== market.size || expected.size !== snapshot.symbols.length
+    || snapshot.symbols.some((symbol) => !market.has(symbol) && !failed.has(symbol))
+    || snapshot.result.market.some((row) => !expected.has(row.symbol) || !availableExchanges.has(row.exchange))
+    || new Set(hits.map((hit) => `${hit.symbol}|${hit.timeframe}`)).size !== hits.length
+    || hits.some((hit) => {
+      if (!expected.has(hit.symbol)) return true;
+      if (hit.exchange === null) return !hit.verificationPending;
+      if (!availableExchanges.has(hit.exchange)) return true;
+      const row = market.get(hit.symbol);
+      if (!row) return !failed.has(hit.symbol) || !hit.verificationPending;
+      if (row.exchange === hit.exchange) return false;
+      // The market summary prefers the current source. Only independently
+      // priced, pinned publications may carry a different exchange.
+      return !hit.verificationPending && !(hit.lastPrice && !snapshot.sources.includes(hit.exchange));
+    })
     || snapshot.result.demand.some((hit) => hit.direction !== "long" || hit.zoneType !== "demand")
     || snapshot.result.supply.some((hit) => hit.direction !== "short" || hit.zoneType !== "supply")
     || snapshot.result.demandTotal !== snapshot.result.demand.length
@@ -131,7 +148,7 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
   let latest: { identity: Identity; snapshot: SignalsSnapshot } | undefined;
   let retryAfter = 0;
   let pending: { identity: Identity; completion: Promise<SdScanResult | undefined>; run: () => Promise<void>;
-    reservedAt: number; error?: unknown; busy?: boolean; published?: boolean } | undefined;
+    reservedAt: number; error?: unknown; busy?: boolean; incomplete?: boolean; published?: boolean } | undefined;
 
   const coordinatedScan = async (input: PublishedBoardInput, force = true) => {
     const unsupported = await input.marketData.prepareSignals?.(input.symbols);
@@ -166,6 +183,7 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
       completion: new Promise<SdScanResult | undefined>((resolve) => { finish = resolve; }),
       error: undefined as unknown,
       busy: false,
+      incomplete: false,
       published: false,
       run: async () => {},
     };
@@ -190,10 +208,13 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
         if (snapshot) {
           if (!latest || !sameIdentity(latest.identity, input) || !parseSignalsSnapshot(latest.snapshot, input.marketData)
             || latest.snapshot.result.scannedAt < snapshot.result.scannedAt) latest = { identity: input, snapshot };
-          retryAfter = 0;
+          retryAfter = snapshot.result.errors.length ? now() + FAILURE_BACKOFF_MS : 0;
           try { await input.snapshots.save(snapshot); job.published = true; }
           catch { console.warn("[signals.snapshot]", { operation: "save", status: "failed" }); }
         } else {
+          result = undefined;
+          job.incomplete = true;
+          job.error = new Error("Signals refresh incomplete");
           retryAfter = now() + FAILURE_BACKOFF_MS;
           console.warn("[signals.snapshot]", { operation: "refresh", status: "incomplete" });
         }
@@ -215,13 +236,14 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
     await job.run();
     const result = await job.completion;
     if (!result) {
-      if (job.busy) {
+      if (job.busy || job.incomplete) {
         const available = await loadBoard(input);
-        if (available) return { ...available, refreshing: true, snapshotPublished: false };
+        if (available) return { ...available, stale: available.stale || !!job.incomplete,
+          refreshing: !!job.busy, snapshotPublished: false };
       }
       throw job.error ?? new Error("Signals refresh already in progress; retry shortly");
     }
-    return { result, stale: false, refreshing: false, snapshotPublished: job.published };
+    return { result, stale: result.errors.length > 0, refreshing: false, snapshotPublished: job.published };
   }
 
   async function loadBoard(input: PublishedBoardInput): Promise<PublishedBoard | undefined> {
@@ -256,7 +278,7 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
     }
     latest = { identity: input, snapshot };
     const age = now() - Date.parse(snapshot.result.scannedAt);
-    const stale = age >= FRESH_MS || !sameList(snapshot.sources, publicationSources(input.marketData)) || !sameList(snapshot.symbols, input.symbols);
+    const stale = age >= FRESH_MS || snapshot.result.errors.length > 0 || !sameList(snapshot.sources, publicationSources(input.marketData)) || !sameList(snapshot.symbols, input.symbols);
     const filtered = currentBoard(snapshot.result, active);
     if (!sameList(snapshot.symbols, input.symbols)) {
       const tracked = new Set(input.symbols);
@@ -275,7 +297,7 @@ export function createPublishedBoardReader(options: { scan?: Scan; now?: () => n
         return coordinated.value;
       });
       const current = await input.activeSetups.loadActive(input.symbols, AbortSignal.timeout(METADATA_READ_BUDGET_MS));
-      return { result: currentBoard(result, current), stale: false, refreshing: false };
+      return { result: currentBoard(result, current), stale: result.errors.length > 0, refreshing: false };
     }
     // There is no usable board yet: keep the first scan's existing bounded deadline.
     expireReservation(input);

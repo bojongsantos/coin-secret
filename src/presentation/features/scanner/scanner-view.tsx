@@ -53,7 +53,7 @@ export function ScannerView({ data, total = data.length, loading, onRun }: Scann
       <div className="sm:-mx-6 sm:overflow-x-auto sm:px-6 pb-1">
         <div className="flex flex-col gap-4 sm:flex-row">
           {visible.map((opp) => (
-            <OpportunityCard key={opp.pair.symbol} data={opp} />
+            <OpportunityCard key={opp.signature ?? `${opp.pair.symbol}|${opp.timeframe}`} data={opp} />
           ))}
           {!extended && hiddenCount > 0 && (
             <LockedOverlay feature="scannerExtended" className="w-full shrink-0 sm:w-72">

@@ -1,3 +1,4 @@
+import { quoteMonitor } from "@/infrastructure/market-data/bitunix-monitor";
 import { after } from "next/server";
 import { DEFAULT_WATCHLIST } from "@/config/default-watchlist";
 import { createFixedWindowLimiter } from "@/core/application/rate-limit/fixed-window";
@@ -61,19 +62,12 @@ export async function POST(request: Request) {
       force: user !== null && body.force === true,
       scheduleAfter: after,
     });
-    const scanned = board.result;
+    if (symbols === DEFAULT_WATCHLIST) quoteMonitor.remember(board.result);
+    const scanned = quoteMonitor.overlay(board.result);
 
-    // Filtering happens here, before the free-plan truncation, and not in the
-    // browser. Ranking reads the filtered set so the top-5 strip and the
-    // tables cannot disagree on the same screen.
+    // Keep the preview allowance separate from the actionable ranking.
     const visible = visibleSignalsFor(scanned, fullAccess);
-    // Ranked over the whole live board rather than the filtered tables. The
-    // tables carry a confidence floor because a long list of weak zones is
-    // worse than a short list of strong ones; a strip that names the five best
-    // of the day has the opposite job, and only twenty-nine of a hundred and
-    // ninety setups clear that floor at a quiet hour. Each card shows its own
-    // confidence, so a weaker leader states its own weakness.
-    const top = rankTopSetups(scanned, limit);
+    const top = Date.now() - Date.parse(scanned.scannedAt) >= 300_000 ? [] : rankTopSetups(scanned, limit);
     const result = { ...scanned, ...visible };
     return complete(Response.json({ result, top, stale: board.stale, refreshing: board.refreshing }), scanned.errors.length);
   } catch (error) {

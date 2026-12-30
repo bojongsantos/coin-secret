@@ -316,7 +316,7 @@ test("archived legacy plans leave the active board and retire their zone without
     archivedAt: new Date(), archiveReason: "legacy_exchange_unverified" };
   const active = { ...setup("BTCUSDT", recent + 900, "Limit Order"), exchange: "binance" as const, archivedAt: null };
   const terminal = setup("ETHUSDT", recent, "Target 2 reached");
-  const tooOld = { ...archived, symbol: "OLDUSDT", zoneBaseTime: recent - 2_000_000 };
+  const tooOld = { ...archived, symbol: "OLDUSDT", zoneBaseTime: recent - 7_000_000 };
   const fixtureData = fixture([archived, active, terminal, tooOld]);
   const symbols = ["BTCUSDT", "ETHUSDT", "OLDUSDT"];
   const board = await fixtureData.store.loadActive(symbols);
@@ -473,4 +473,15 @@ test("verified GMX entry survives newer closed publications until its own exit",
   f.rows.get(setupSignature(held))!.status = "Target 2 reached";
   const closed = fixture([...f.rows.values()]);
   assert.equal((await closed.store.loadActive(["GMXUSDT"])).length, 0);
+});
+
+test("the same symbol may retain independent active plans with matching statuses", async () => {
+  const recent = Math.floor(Date.now() / 1000) - 9000;
+  const plans = (["15m", "1H", "4H"] as const).map((timeframe) => ({
+    ...setup("BTCUSDT", recent), exchange: "bitunix" as const, timeframe, publishedAt: recent + 100,
+  }));
+  const f = fixture(plans);
+  assert.deepEqual((await f.store.loadActive(["BTCUSDT"])).map((plan) => plan.timeframe).sort(), ["15m", "1H", "4H"]);
+  await f.store.persist([{ ...plans[1], status: "Target 2 reached" }]);
+  assert.deepEqual((await f.store.loadActive(["BTCUSDT"])).map((plan) => plan.timeframe).sort(), ["15m", "4H"]);
 });

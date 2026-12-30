@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -8,7 +9,8 @@ import {
   Lock,
   RefreshCw,
 } from "lucide-react";
-import type { SdScanHit } from "@/core/application/scanner/supply-demand-scan-service";
+import { filterSignals, NEAR_ENTRY_PERCENT, type SignalFilter } from "@/core/domain/analysis/signal-filters";
+import type { SdMarketSnapshot, SdScanHit } from "@/core/application/scanner/supply-demand-scan-service";
 import { setupSignature } from "@/core/domain/analysis/setup-signature";
 import { useT, type Translate } from "@/presentation/hooks/use-translate";
 import { CoinIcon } from "@/presentation/ui/coin-icon";
@@ -17,6 +19,12 @@ import { formatCompact } from "@/shared/lib/format";
 import { StatusIcon } from "@/presentation/ui/status-icon";
 import { DataStatus } from "@/presentation/ui/data-status";
 import { usePlan } from "@/presentation/features/access/plan-provider";
+
+import { SignalHistory } from "./signal-history";
+
+const ACTIVE_FILTERS = ["all", "ready", "near", "running", "target"] as const;
+type BoardFilter = SignalFilter | "history" | "missed";
+const ALL_FILTERS: readonly BoardFilter[] = [...ACTIVE_FILTERS, "history", "missed"];
 
 /** The chip stays dark so its status icon does not compete with confidence. */
 function StatusPill({ status, t, prominent = false }: { status: string; t: Translate; prominent?: boolean }) {
@@ -89,7 +97,11 @@ function SetupRowContent({ hit, max, t, prominent = false }: { hit: SdScanHit; m
       </span>
 
       <div className="flex flex-col items-center justify-center gap-1">
-        <StatusPill status={hit.status} t={t} prominent={prominent} />
+        {hit.verificationPending ? (
+          <span className="text-[11px] font-medium text-warning">{t("signals.verifying")}</span>
+        ) : (
+          <StatusPill status={hit.status} t={t} prominent={prominent} />
+        )}
         {hit.exchange === null && <span className="text-[9px] text-warning">{t("chart.sourceUnverified")}</span>}
       </div>
     </>
@@ -163,6 +175,7 @@ function LockedPreviewRow({ variant }: { variant: 0 | 1 }) {
 function Column({
   title,
   hits,
+  filtered,
   totalCount,
   loading,
   unavailable,
@@ -172,6 +185,7 @@ function Column({
 }: {
   title: MessageKey;
   hits: SdScanHit[];
+  filtered: boolean;
   totalCount: number;
   loading: boolean;
   unavailable: boolean;
@@ -217,11 +231,11 @@ function Column({
         ) : unavailable && hits.length === 0 ? (
           <p className="px-3 py-10 text-center text-[12px] text-muted-2">{t("data.unavailable")}</p>
         ) : hits.length === 0 ? (
-          <p className="px-3 py-10 text-center text-[12px] text-muted-2">{t("zones.empty")}</p>
+          <p className="px-3 py-10 text-center text-[12px] text-muted-2">{t(filtered ? "signals.filteredEmpty" : "zones.empty")}</p>
         ) : (
           <div className="space-y-0.5">
             {hits.map((hit) => (
-              <SetupRow key={`${hit.symbol}-${hit.timeframe}`} hit={hit} max={max} t={t} onSelect={onSelect} />
+              <SetupRow key={setupSignature(hit)} hit={hit} max={max} t={t} onSelect={onSelect} />
             ))}
           </div>
         )}
@@ -258,6 +272,8 @@ function Column({
  * state plainly how many more are available without sending those rows.
  */
 export function SignalsBoard({
+  market = [],
+  expired = false,
   demand,
   supply,
   demandTotal = demand.length,
@@ -271,6 +287,8 @@ export function SignalsBoard({
   stale = false,
   lastUpdated,
 }: {
+  market?: SdMarketSnapshot[];
+  expired?: boolean;
   demand: SdScanHit[];
   supply: SdScanHit[];
   demandTotal?: number;
@@ -286,7 +304,22 @@ export function SignalsBoard({
   /** Dashboard rows select the chart in place; the standalone page omits this and opens analysis separately. */
   onSelect?: (symbol: string, timeframe: SdScanHit["timeframe"], signature: string) => void;
 }) {
-  const { t } = useT();
+  const { t, locale } = useT();
+  const { canAccess } = usePlan();
+  const [selected, setSelected] = useState<BoardFilter>("all");
+  // Free rows are only a preview. Never imply they represent a filtered
+  // full scan, or keep history mounted when access changes.
+  const full = canAccess("signals");
+  const filter = full ? selected : "all";
+  const archive = filter === "history" || filter === "missed";
+  const paused = expired && (filter === "ready" || filter === "near");
+  const longs = archive ? [] : filterSignals(demand, filter, market);
+  const shorts = archive ? [] : filterSignals(supply, filter, market);
+  const filtered = filter !== "all";
+  const unavailable = Boolean(error || stale || failedCount);
+  const scanTime = lastUpdated && Number.isFinite(Date.parse(lastUpdated))
+    ? new Date(lastUpdated).toLocaleTimeString(locale === "id" ? "id-ID" : "en-GB", { hour12: false, timeZoneName: "short" })
+    : null;
   return (
     <div className="cs-panel relative p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
@@ -294,7 +327,7 @@ export function SignalsBoard({
           <CandlestickChart className="size-6 text-accent-blue" />
           {t("nav.signals")}
         </h2>
-        <button
+        {!archive && <button
           type="button"
           onClick={onRefresh}
           disabled={loading}
@@ -302,15 +335,50 @@ export function SignalsBoard({
         >
           {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
           {t("common.refresh")}
-        </button>
+        </button>}
       </div>
 
-      <DataStatus error={error ?? (failedCount > 0 ? t("scan.partialFailure", { count: failedCount }) : null)} stale={stale} lastUpdated={lastUpdated} loading={loading} onRetry={onRefresh} />
+      {full && (
+        <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label={t("nav.signals")}>
+          {(onSelect ? ACTIVE_FILTERS : ALL_FILTERS).map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={filter === item}
+              onClick={() => setSelected(item)}
+              className={`min-h-10 rounded-lg border px-3 text-xs font-semibold transition-colors sm:min-h-9 ${
+                filter === item
+                  ? "border-accent-blue/60 bg-accent-blue/15 text-foreground"
+                  : "border-border bg-surface text-muted hover:text-foreground"
+              }`}
+            >
+              {t(`signals.filter.${item}`)}
+            </button>
+          ))}
+        </div>
+      )}
 
-      <div className="mt-7 grid gap-3.5 xl:grid-cols-2 [&>*]:min-w-0">
-        <Column title="signals.longSetup" hits={demand} totalCount={demandTotal} loading={loading} unavailable={Boolean(error || stale || failedCount)} t={t} maxHeight={maxHeight} onSelect={onSelect} />
-        <Column title="signals.shortSetup" hits={supply} totalCount={supplyTotal} loading={loading} unavailable={Boolean(error || stale || failedCount)} t={t} maxHeight={maxHeight} onSelect={onSelect} />
-      </div>
+      {archive ? (
+        <SignalHistory key={filter} missedOnly={filter === "missed"} />
+      ) : (
+        <>
+          <DataStatus error={error ?? (failedCount > 0 ? t("scan.partialFailure", { count: failedCount }) : null)} stale={stale} lastUpdated={lastUpdated} loading={loading} onRetry={onRefresh} />
+          {stale && scanTime && (
+            <p className="mt-2 text-xs text-warning">{t("signals.delayed", { time: scanTime })}</p>
+          )}
+          {filter === "near" && !paused && (
+            <p className="mt-3 text-xs text-muted">{t("signals.filterHint", { percent: NEAR_ENTRY_PERCENT })}</p>
+          )}
+          {paused ? (
+            <p role="status" className="mt-3 text-xs text-warning">{t("signals.expired")}</p>
+          ) : (
+            <div key={filter} className="mt-4 grid gap-3.5 xl:grid-cols-2 [&>*]:min-w-0">
+              <Column title="signals.longSetup" hits={longs} filtered={filtered} totalCount={filtered ? longs.length : demandTotal} loading={loading} unavailable={unavailable} t={t} maxHeight={maxHeight} onSelect={onSelect} />
+              <Column title="signals.shortSetup" hits={shorts} filtered={filtered} totalCount={filtered ? shorts.length : supplyTotal} loading={loading} unavailable={unavailable} t={t} maxHeight={maxHeight} onSelect={onSelect} />
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

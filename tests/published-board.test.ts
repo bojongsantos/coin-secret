@@ -131,14 +131,14 @@ test("access is applied for every request to the unfiltered shared board", async
   assert.equal(f.callbacks.length, 0);
 });
 
-test("failed and partial background refreshes keep the original board and use a short retry backoff", async () => {
+test("failed and widely incomplete background refreshes keep the original board and use a short retry backoff", async () => {
   let clock = NOW;
   const f = fixture();
   let calls = 0;
   const reader = createPublishedBoardReader({ now: () => clock, scan: async () => {
     calls += 1;
     if (calls === 1) throw new Error("provider failed");
-    return { ...board(clock), errors: ["BTCUSDT: candles unavailable"] };
+    return { ...board(clock), errors: DEFAULT_WATCHLIST.slice(0, 19).map((s) => `${s}: candles unavailable`) };
   } });
   await reader.read(f.input);
   await f.callbacks[0]();
@@ -167,6 +167,10 @@ test("expired, malformed, wrong-watchlist, unknown-source and source-configurati
     corrupt(f);
     let calls = 0;
     const live = board(NOW);
+    if (f.input.marketData.sources?.[0].exchange === "bybit") {
+      for (const row of [...live.demand, ...live.market]) row.exchange = "bybit";
+      f.active(live.demand);
+    }
     const reader = createPublishedBoardReader({ now: () => NOW, scan: async () => { calls += 1; return live; } });
     const response = await reader.read({ ...f.input, scheduleAfter: undefined });
     assert.deepEqual(response.result, live);
@@ -686,4 +690,51 @@ test("a cached custom board revalidates terminal or archived rows without repeat
   assert.equal((await reader.read(input)).result.demandTotal, 0);
   assert.equal(calls, 1);
   assert.equal(f.saved(), 0);
+});
+
+test("isolated provider errors publish healthy symbols with an explicit stale flag", async () => {
+  const f = fixture();
+  const fresh = board(NOW);
+  const omitted = fresh.market.pop()!;
+  fresh.errors.push(`${omitted.symbol}: 15m candles unavailable`);
+  const reader = createPublishedBoardReader({ now: () => NOW, scan: async () => fresh });
+  const response = await reader.refresh(f.input);
+  assert.equal(response.stale, true);
+  assert.equal(f.saved(), 1);
+  assert.deepEqual(f.snapshot().result.errors, fresh.errors);
+  assert.equal((await reader.read(f.input)).stale, true);
+});
+
+test("a broad outage never replaces the board even for a direct refresh", async () => {
+  const f = fixture();
+  const fresh = board(NOW);
+  fresh.errors = DEFAULT_WATCHLIST.slice(0, 19).map((symbol) => `${symbol}: 15m candles unavailable`);
+  const reader = createPublishedBoardReader({ now: () => NOW, scan: async () => fresh });
+  const response = await reader.refresh(f.input);
+  assert.equal(response.stale, true);
+  assert.equal(response.snapshotPublished, false);
+  assert.equal(response.result.scannedAt, f.result.scannedAt);
+  assert.equal(f.saved(), 0);
+});
+
+test("a legacy hourly plan can accompany a new 4H plan on the primary venue", async () => {
+  const fresh = board(NOW);
+  const held = fresh.demand[0];
+  for (const row of [...fresh.market, ...fresh.demand.slice(1)]) row.exchange = "bitunix";
+  held.lastPrice = 102;
+  fresh.demand.push({ ...held, timeframe: "4H", exchange: "bitunix", lastPrice: 105 });
+  fresh.demandTotal++;
+  const f = fixture(fresh);
+  f.input.marketData.sources = [
+    { exchange: "bitunix", marketData: f.input.marketData },
+    { exchange: "binance", marketData: f.input.marketData, pinnedOnly: true },
+  ];
+  const reader = createPublishedBoardReader({ now: () => NOW, scan: async () => fresh });
+  const response = await reader.refresh(f.input);
+  assert.equal(response.stale, false);
+  assert.equal(response.snapshotPublished, true);
+  const hits = f.snapshot().result.demand.filter((hit) => hit.symbol === held.symbol);
+  assert.deepEqual(hits.map((hit) => [hit.exchange, hit.timeframe, hit.lastPrice]), [
+    ["binance", "1H", 102], ["bitunix", "4H", 105],
+  ]);
 });

@@ -44,6 +44,8 @@ function hit(symbol: string, confidence: number, strength: SdScanHit["strength"]
     confidence,
     direction: "long",
     entry: 100,
+    lastPrice: 102,
+    exchange: "bitunix",
     target1: 110,
     target2: 120,
     stopLoss: 95,
@@ -53,13 +55,13 @@ function hit(symbol: string, confidence: number, strength: SdScanHit["strength"]
     change24h: 1,
     volume24h: 1_000,
     zones: 1,
-    status: "Running",
+    status: "Limit Order",
   };
 }
 
 test("top setups are ranked by confidence and given stable ranks", () => {
   // Confidence is the only score the detector produces, so it is what "top"
-  // means here. Freshness used to gate the list; it now only breaks a tie.
+  // means here. Only actionable limit orders can appear in this strip.
   const demand = [hit("AAAUSDT", 90, "tested"), hit("BBBUSDT", 75, "fresh")];
   const supply = [hit("CCCUSDT", 85, "fresh")];
   const result: SdScanResult = {
@@ -80,7 +82,7 @@ test("top setups are ranked by confidence and given stable ranks", () => {
 
 test("top setup strip shows each coin only once", () => {
   const first = hit("AAAUSDT", 90, "fresh");
-  const repeated = { ...hit("AAAUSDT", 80, "tested"), timeframe: "1h" as const };
+  const repeated = { ...hit("AAAUSDT", 80, "tested"), timeframe: "1H" as const };
   const second = hit("BBBUSDT", 70, "fresh");
   const result = {
     demand: [first, repeated, second],
@@ -97,64 +99,34 @@ test("signal category follows Buy/Sell direction even when zone metadata is inco
   assert.equal(signalBucket(buy), "demand");
 });
 
-test("the top strip is filled even when few setups clear the dashboard floor", () => {
-  // The bug this pins: ranking ran over the filtered tables and gated on a
-  // "fresh" zone. Published setups all read as tested, so the pool emptied and
-  // a strip promising five names showed two.
-  const hit = (symbol: string, confidence: number, strength: string, status: string): SdScanHit => ({
-    symbol,
-    base: symbol.replace(/USDT$/, ""),
-    timeframe: "15m",
-    zoneType: "demand",
-    strength,
-    confidence,
-    direction: "long",
-    entry: 1,
-    target1: 1.1,
-    target2: 1.2,
-    stopLoss: 0.9,
-    zoneBaseTime: 1_700_000_000,
-    zoneTop: 1,
-    zoneBottom: 0.95,
-    change24h: 0,
-    volume24h: 1_000,
-    zones: 1,
-    status,
-  });
-
-  const scan = {
+test("the top strip never pads the list with filled, finished, crossed or unverified setups", () => {
+  const ready = hit("READYUSDT", 70, "tested");
+  const scan: SdScanResult = {
+    market: [], scannedAt: new Date(0).toISOString(), errors: [], demandTotal: 0, supplyTotal: 0,
     demand: [
-      hit("AUSDT", 76, "tested", "Filled"),
-      hit("BUSDT", 71, "tested", "Running"),
-      hit("CUSDT", 44, "tested", "Limit Order"),
-      hit("DUSDT", 31, "tested", "Filled"),
+      ...["Filled", "Running", "Target 1 reached", "Target 2 reached", "Missed"]
+        .map((status, i) => ({ ...hit(`OLD${i}USDT`, 98, "tested"), status })),
+      { ...hit("PENDINGUSDT", 99, "fresh"), verificationPending: true },
+      { ...hit("PASSEDUSDT", 97, "fresh"), lastPrice: 99 },
+      { ...hit("NOQUOTEUSDT", 96, "fresh"), lastPrice: undefined },
+      ready,
     ],
-    supply: [
-      hit("EUSDT", 22, "tested", "Running"),
-      hit("FUSDT", 18, "tested", "Filled"),
-      // Finished: never eligible, however confident it once was.
-      hit("GUSDT", 99, "fresh", "Target 2 reached"),
-    ],
-  } as unknown as SdScanResult;
-
-  const top = rankTopSetups(scan, 5);
-  assert.equal(top.length, 5, "the strip must be full");
-  assert.deepEqual(top.map((t) => t.hit.symbol), ["AUSDT", "BUSDT", "CUSDT", "DUSDT", "EUSDT"]);
-  assert.ok(!top.some((t) => t.hit.symbol === "GUSDT"), "a finished setup is not a setup of the day");
-  assert.deepEqual(top.map((t) => t.rank), [1, 2, 3, 4, 5]);
+    supply: [{ ...hit("SHORTUSDT", 96, "fresh"), direction: "short", lastPrice: 100 }],
+  };
+  assert.deepEqual(rankTopSetups(scan), [{ hit: ready, rank: 1 }]);
+  scan.demand.pop();
+  assert.deepEqual(rankTopSetups(scan), []);
 });
 
-test("freshness only breaks a tie, it never gates the ranking", () => {
-  const base = {
-    base: "X", timeframe: "15m" as const, zoneType: "demand" as const, direction: "long" as const,
-    entry: 1, target1: 1.1, target2: 1.2, stopLoss: 0.9, zoneBaseTime: 1, zoneTop: 1, zoneBottom: 0.9,
-    change24h: 0, volume24h: 1_000, zones: 1, status: "Filled",
+test("ties favour the newest publication, then higher volume", () => {
+  const scan: SdScanResult = {
+    market: [], scannedAt: new Date(0).toISOString(), errors: [], demandTotal: 0, supplyTotal: 0,
+    demand: [
+      { ...hit("OLDERUSDT", 70, "fresh"), publishedAt: 101, volume24h: 3000 },
+      { ...hit("NEWUSDT", 70, "tested"), publishedAt: 102 },
+      { ...hit("LIQUIDUSDT", 70, "fresh"), publishedAt: 102, volume24h: 2000 },
+    ],
+    supply: [],
   };
-  const scan = {
-    demand: [{ ...base, symbol: "TESTEDUSDT", confidence: 60, strength: "tested" }],
-    supply: [{ ...base, symbol: "FRESHUSDT", confidence: 60, strength: "fresh" }],
-  } as unknown as SdScanResult;
-  const top = rankTopSetups(scan, 2);
-  assert.equal(top[0].hit.symbol, "FRESHUSDT", "equal confidence: the fresher zone leads");
-  assert.equal(top.length, 2, "but the tested one is still ranked");
+  assert.deepEqual(rankTopSetups(scan).map(({ hit }) => hit.symbol), ["LIQUIDUSDT", "NEWUSDT", "OLDERUSDT"]);
 });

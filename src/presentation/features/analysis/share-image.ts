@@ -266,7 +266,7 @@ export async function composeShareImage(input: ShareImageInput): Promise<Blob | 
   text(ctx, input.pattern.status, panelX + PANEL_WIDTH - 16, cursor, {
     size: 11,
     weight: "600",
-    color: COLOR.positive,
+    color: input.pattern.status === "Verification pending" ? COLOR.warning : COLOR.positive,
     align: "right",
   });
 
@@ -319,7 +319,7 @@ export async function composeShareImage(input: ShareImageInput): Promise<Blob | 
     text(ctx, `$${formatPrice(level.price, priceDp)}`, innerX + innerWidth - 10, cursor + 21, {
       size: 12,
       weight: "600",
-      color: isStop ? COLOR.negative : level.changeFromPrice > 0 ? COLOR.positive : COLOR.foreground,
+      color: isStop ? COLOR.negative : level.id === "entry" ? COLOR.foreground : COLOR.positive,
       align: "right",
     });
     cursor += rowH + 6;

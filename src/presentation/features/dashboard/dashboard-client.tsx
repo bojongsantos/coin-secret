@@ -22,36 +22,47 @@ import { useT } from "@/presentation/hooks/use-translate";
 
 export function DashboardClient() {
   const { t } = useT();
-  const { top, result, loading: scanLoading, error: scanError, failedCount, refresh, stale: scanStale, lastUpdated: scanUpdated } = useDashboardSignals();
+  const { top, result, loading: scanLoading, error: scanError, failedCount, refresh, stale: scanStale, expired, lastUpdated: scanUpdated } = useDashboardSignals();
   const { context, sentiment, loading: marketLoading, refresh: refreshMarket, error: marketError, stale: marketStale, lastUpdated: marketUpdated } = useMarketContext(true);
 
   const [symbol, setSymbol] = useState<string | null>(null);
   const [selectedSignature, setSelectedSignature] = useState<string | undefined>(undefined);
-  const [timeframe, setTimeframe] = useState<Timeframe>("15m");
-  const range = rangeForTimeframe(timeframe);
+  const [selectedTimeframe, setTimeframe] = useState<Timeframe>("15m");
 
-  // On a fresh mount nothing has been picked yet, so the page opens on the
-  // day's leader rather than on an arbitrary default.
-  const activeSymbol = symbol ?? top[0]?.hit.symbol ?? null;
+  // A filled plan still has a chart even when no pending opportunity is
+  // available. Never open an unverified setup or change a reader's selection.
+  const initial = expired ? undefined : top[0]?.hit
+    ?? result?.demand.find((hit) => !hit.verificationPending)
+    ?? result?.supply.find((hit) => !hit.verificationPending);
+  const activeSymbol = symbol ?? initial?.symbol ?? null;
+  const timeframe = symbol ? selectedTimeframe : initial?.timeframe ?? selectedTimeframe;
+  const range = rangeForTimeframe(timeframe);
+  const signature = symbol ? selectedSignature : initial?.zoneBaseTime ? setupSignature(initial) : undefined;
+  const selectionKey = `${activeSymbol}|${signature ?? ""}`;
+  const [chosenFor, setChosenFor] = useState<string | null>(null);
+  // A manual timeframe change may point to another setup for the same symbol.
+  const activeSignature = chosenFor === selectionKey && signature?.split("|")[1] !== timeframe
+    ? undefined : signature;
 
   const { analysis, error, history, loadMoreHistory, publishedTimeframe, connectionState, exchange, lastUpdated, setupState, setupError, retry } = useLiveAnalysis(
     activeSymbol ?? "BTCUSDT",
     timeframe,
     range,
     Boolean(activeSymbol),
-    symbol ? selectedSignature : top[0]?.hit.zoneBaseTime ? setupSignature(top[0].hit) : undefined,
+    activeSignature,
   );
 
   // Move the chart to the interval the published plan was measured on, unless
   // the reader has picked one for this symbol themselves. Adjusting during
   // render is React's own pattern for state derived from a changing input; an
   // effect would paint the wrong chart first and then correct it.
-  const [chosenFor, setChosenFor] = useState<string | null>(null);
-  if (publishedTimeframe && publishedTimeframe !== timeframe && chosenFor !== activeSymbol) {
+  if (!activeSignature && publishedTimeframe && publishedTimeframe !== timeframe && chosenFor !== selectionKey) {
     setTimeframe(publishedTimeframe);
   }
   const chooseTimeframe = (next: Timeframe) => {
-    setChosenFor(activeSymbol);
+    setSymbol(activeSymbol);
+    setSelectedSignature(signature);
+    setChosenFor(selectionKey);
     setTimeframe(next);
   };
 
@@ -70,32 +81,34 @@ export function DashboardClient() {
   return (
     <AppShell>
       <div className="flex flex-col gap-4 sm:gap-5">
-          <MarketOverview
-            context={context}
-            sentiment={sentiment}
-            analysis={analysis}
-            loading={marketLoading}
-            onRefresh={refreshMarket}
-            refreshing={marketLoading}
-            error={marketError}
-            stale={marketStale}
-            lastUpdated={marketUpdated}
-          />
+        <MarketOverview
+          context={context}
+          sentiment={sentiment}
+          analysis={analysis}
+          loading={marketLoading}
+          onRefresh={refreshMarket}
+          refreshing={marketLoading}
+          error={marketError}
+          stale={marketStale}
+          lastUpdated={marketUpdated}
+        />
 
-          <SignalsBoard
-            demand={result?.demand ?? []}
-            supply={result?.supply ?? []}
-            demandTotal={result?.demandTotal ?? 0}
-            supplyTotal={result?.supplyTotal ?? 0}
-            loading={scanLoading}
-            error={scanError}
-            onRefresh={refresh}
-            failedCount={failedCount}
-            maxHeight={352}
-            onSelect={pick}
-            stale={scanStale}
-            lastUpdated={scanUpdated}
-          />
+        <SignalsBoard
+          market={result?.market}
+          expired={expired}
+          demand={result?.demand ?? []}
+          supply={result?.supply ?? []}
+          demandTotal={result?.demandTotal ?? 0}
+          supplyTotal={result?.supplyTotal ?? 0}
+          loading={scanLoading}
+          error={scanError}
+          onRefresh={refresh}
+          failedCount={failedCount}
+          maxHeight={352}
+          onSelect={pick}
+          stale={scanStale}
+          lastUpdated={scanUpdated}
+        />
 
         <BitunixBanner />
         <section className="cs-panel flex flex-col gap-6 p-4 sm:p-5">
@@ -103,47 +116,45 @@ export function DashboardClient() {
             stale={scanStale}
             setups={top}
             loading={scanLoading}
-            activeSymbol={activeSymbol}
+            activeSignature={activeSignature}
+            expired={expired}
             onSelect={pick}
             error={scanError ?? (failedCount > 0 ? t("scan.partialFailure", { count: failedCount }) : null)}
             lastUpdated={scanUpdated}
             onRetry={refresh}
           />
-
-        {activeSymbol && (
-          <ChartDataStatus connectionState={connectionState} exchange={exchange} lastUpdated={lastUpdated} setupState={setupState} setupError={setupError} historyError={history?.error} retry={retry} />
-        )}
-
-        {error && !analysis && (
-          <div className="rounded-2xl border border-negative/30 bg-negative/10 px-4 py-3 text-[12.5px] text-negative">
-            {error}
-          </div>
-        )}
-
-        {activeSymbol && !analysis && !error && (
-          <div className="flex h-64 items-center justify-center text-muted-2">
-            <Loader2 className="size-6 animate-spin" />
-          </div>
-        )}
-
-        {!activeSymbol && scanLoading && (
-          <p className="py-5 text-center text-[12px] text-muted-2">{t("data.waitingForSetup")}</p>
-        )}
-
-        {analysis && (
-          <Reveal step={3}>
-            <AnalysisView
-              data={analysis}
-              dashboard
-              timeframe={timeframe}
-              onTimeframeChange={chooseTimeframe}
-              range={range}
-              history={history}
-              onLoadMoreHistory={loadMoreHistory}
-            />
-          </Reveal>
-        )}
         </section>
+        {activeSymbol && (
+          <section className="cs-panel flex flex-col gap-6 p-4 sm:p-5">
+            <ChartDataStatus retained={Boolean(analysis?.levels?.length)} connectionState={connectionState} exchange={exchange} lastUpdated={lastUpdated} setupState={setupState} setupError={setupError} historyError={history?.error} retry={retry} />
+
+            {error && !analysis && (
+              <div className="rounded-2xl border border-negative/30 bg-negative/10 px-4 py-3 text-[12.5px] text-negative">
+                {error}
+              </div>
+            )}
+
+            {!analysis && !error && (
+              <div className="flex h-64 items-center justify-center text-muted-2">
+                <Loader2 className="size-6 animate-spin" />
+              </div>
+            )}
+
+            {analysis && (
+              <Reveal step={3}>
+                <AnalysisView
+                  data={analysis}
+                  dashboard
+                  timeframe={timeframe}
+                  onTimeframeChange={chooseTimeframe}
+                  range={range}
+                  history={history}
+                  onLoadMoreHistory={loadMoreHistory}
+                />
+              </Reveal>
+            )}
+          </section>
+        )}
       </div>
     </AppShell>
   );

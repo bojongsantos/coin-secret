@@ -11,6 +11,7 @@ function routeFixture(options: { failure?: Error; errors?: string[]; allowed?: b
   const scans: unknown[][] = [];
   const exports: { POST?: (request: Request) => Promise<Response> } = {};
   const dependencies: Record<string, unknown> = {
+    "@/infrastructure/market-data/bitunix-monitor": { quoteMonitor: { remember: () => {}, overlay: (scan: unknown) => scan } },
     "next/server": { after: () => undefined },
     "@/config/default-watchlist": { DEFAULT_WATCHLIST: ["BTCUSDT", "ETHUSDT"] },
     "@/core/application/rate-limit/fixed-window": { createFixedWindowLimiter: () => ({ check: () => ({ allowed: options.allowed !== false, retryAfterSeconds: 10 }) }) },

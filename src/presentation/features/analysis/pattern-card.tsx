@@ -25,6 +25,7 @@ function levelLabel(t: Translate, label: string): string {
 export function PatternCard({ pattern, levels, riskReward, precision }: PatternCardProps) {
   const { t } = useT();
   const bullish = pattern.trend === "bullish";
+  const verifying = pattern.status === "Verification pending";
   const negativeStatus = pattern.status === "Invalidated (SL hit)" || pattern.status === "Missed";
 
   // The engine names patterns, trends and risk in stable English so the rest
@@ -41,9 +42,11 @@ export function PatternCard({ pattern, levels, riskReward, precision }: PatternC
         <h3 className="text-[14px] font-semibold">{t("plan.tradingPlan")}</h3>
         <span
           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold ${
-            negativeStatus
-              ? "border-negative/30 bg-negative/10 text-negative"
-              : "border-positive/30 bg-positive/10 text-positive"
+            verifying
+              ? "border-warning/30 bg-warning/10 text-warning"
+              : negativeStatus
+                ? "border-negative/30 bg-negative/10 text-negative"
+                : "border-positive/30 bg-positive/10 text-positive"
           }`}
         >
           <StatusIcon status={pattern.status} size={18} />
@@ -92,9 +95,10 @@ export function PatternCard({ pattern, levels, riskReward, precision }: PatternC
         </div>
 
         <LockedOverlay feature="entryBreakdown">
+          {levels.length > 0 && <p className="mb-2 text-[11px] text-muted">{t("plan.priceChangeFromEntry")}</p>}
           <ul className="space-y-1.5">
             {levels.map((level) => {
-              const positive = level.changeFromPrice > 0;
+              const target = level.id === "target-1" || level.id === "target-2";
               const isStop = level.id === "sl";
               return (
                 <li
@@ -107,14 +111,14 @@ export function PatternCard({ pattern, levels, riskReward, precision }: PatternC
                   <span className="ml-auto flex flex-wrap items-center justify-end gap-2.5">
                     <span
                       className={`text-[11px] font-medium tabular-nums ${
-                        isStop ? "text-negative" : positive ? "text-positive" : "text-muted-2"
+                        isStop ? "text-negative" : target ? "text-positive" : "text-muted-2"
                       }`}
                     >
                       {level.changeFromPrice === 0 ? "" : formatPercent(level.changeFromPrice)}
                     </span>
                     <span
                       className={`text-[13px] font-bold tabular-nums ${
-                        isStop ? "text-negative" : positive ? "text-positive" : "text-foreground"
+                        isStop ? "text-negative" : target ? "text-positive" : "text-foreground"
                       }`}
                     >
                       ${formatPrice(level.price, precision)}

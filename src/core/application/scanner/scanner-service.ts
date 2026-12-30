@@ -51,7 +51,7 @@ export function scannerFromBoard(board: PublishedBoard, symbols: readonly string
       },
       confidence: hit.confidence, setup: hit.direction,
       pattern: hit.zoneType === "demand" ? "Demand Zone" : "Supply Zone",
-      sparkline: summary?.sparkline ?? [],
+      sparkline: summary?.sparkline.length ? summary.sparkline : hit.sparkline24h ?? [],
       ...(verificationPending ? {} : {
         status: hit.status, entry: hit.entry, zoneTop: hit.zoneTop, zoneBottom: hit.zoneBottom,
       }),

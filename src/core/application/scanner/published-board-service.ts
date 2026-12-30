@@ -23,6 +23,7 @@ function publicationSources(marketData: MarketDataPort) {
 const finite = z.number().finite();
 const price = finite.positive();
 const hitSchema = z.object({
+  sparkline24h: z.array(price).max(96).optional(),
   publishedAt: finite.positive().optional(),
   lastPrice: price.optional(), verificationPending: z.literal(true).optional(),
   exchange: exchange.nullable(),

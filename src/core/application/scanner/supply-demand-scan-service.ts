@@ -5,6 +5,7 @@ import type {
 import type { MarketDataPort } from "@/core/application/ports/market-data-port";
 import { extendPublishedHistory, createTickerBatches, loadMarketSnapshot, sourcesForMarketData, type MarketSnapshot } from "@/core/application/market-data/source-selection";
 import type { MarketExchange } from "@/core/domain/market/exchange";
+import { TIMEFRAME_SECONDS } from "@/core/domain/market/timeframe";
 import { entryDistancePercent } from "@/core/domain/analysis/signal-filters";
 import { createScanCache } from "@/core/application/scanner/scan-cache";
 import {
@@ -32,6 +33,8 @@ const SD_SCAN_BUDGET_MS = 40_000;
 export const SD_SETUP_TIMEFRAMES: readonly Timeframe[] = ["1H", "15m"];
 
 export interface SdScanHit {
+  /** One day of closes when this plan cannot use the primary 15m market summary. */
+  sparkline24h?: number[];
   /** Price on this exact plan's exchange, which may differ from the symbol's market row. */
   lastPrice?: number;
   /** Keep the last committed plan accessible, never advertise it as a fresh opportunity. */
@@ -87,6 +90,7 @@ export function signalBucket(hit: Pick<SdScanHit, "direction">): "demand" | "sup
 function toHit(
   input: {
     publishedAt?: number;
+    sparkline24h?: number[];
     exchange?: MarketExchange | null;
     symbol: string;
     timeframe: Timeframe;
@@ -269,6 +273,10 @@ export async function runSdScan(
             preserve();
             continue;
           }
+          // Reuse the plan’s own candles if the primary 15m summary is missing or from another venue.
+          const trend = () => snapshot.pinnedOnly || timeframe !== SD_SCAN_TIMEFRAME
+            ? { sparkline24h: recent.slice(-86_400 / TIMEFRAME_SECONDS[timeframe]).map(bar => bar.close) }
+            : {};
           if (held) {
             const history = await extendPublishedHistory(pinnedData, query, recent, held.zoneBaseTime);
             if (!history.some((bar) => bar.time === held.zoneBaseTime)) {
@@ -290,7 +298,7 @@ export async function runSdScan(
             if (reading.status !== held.status) changed.push({ ...held, status: reading.status });
             if (reading.setup) {
               const { zone, status } = reading.setup;
-              const hit = toHit({ ...held, exchange, zoneType: zone.type,
+              const hit = toHit({ ...held, ...trend(), exchange, zoneType: zone.type,
                 strength: zone.strength, zones: 1, status }, ticker);
               // A new quote can cross a limit before the confirming candle exists.
               // Keep it visible without continuing to promote a now-passed entry.
@@ -320,7 +328,7 @@ export async function runSdScan(
             confidence: setup.confidence, zoneTop: setup.zone.top, zoneBottom: setup.zone.bottom,
             zoneBaseTime: setup.zone.baseTime, status: setup.status,
           };
-          const hit = toHit({ ...candidate, zoneType: setup.zone.type,
+          const hit = toHit({ ...candidate, ...trend(), zoneType: setup.zone.type,
             strength: setup.zone.strength, zones: sd.zones.length }, ticker);
           if (exchange === "bitunix" && options.activeSetups) offers.push({ candidate, hit });
           else {

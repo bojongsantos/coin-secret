@@ -722,7 +722,7 @@ const marketPayload = { context: { btc: { value: "80K" } }, sentiment: { score: 
 const signalsPayload = { result: { demand: [{ symbol: "BTCUSDT" }], supply: [], demandTotal: 1, supplyTotal: 0, errors: [], scannedAt: "2026-10-05T00:00:00Z" }, top: [] };
 
 test("scanner keeps cards through a transient error and withholds old trade statuses", async () => {
-  const payload = { opportunities: [{ status: "Running" }], total: 1, errors: [], scannedAt: new Date().toISOString() };
+  const payload = { opportunities: [{ status: "Running" }], total: 1, errors: [], scannedAt: signalsPayload.result.scannedAt };
   const harness = pollingHook("src/presentation/hooks/use-scanner.ts", "useScanner", payload);
   harness.runTimer(); await settlePolling();
   assert.equal(harness.render().opportunities?.[0].status, "Running");

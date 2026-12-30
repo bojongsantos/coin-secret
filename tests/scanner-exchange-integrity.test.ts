@@ -229,7 +229,7 @@ test("an active legacy plan cannot suppress new Bitunix sibling windows", async 
   const legacy = { ...source("binance", 100), pinnedOnly: true };
   const history = tape(2, 274);
   const bitunix = source("bitunix", history.at(-1)!.close, undefined, history);
-  const persisted = store([held]);
+  const persisted = store([{ ...held, confidence: 81 }]);
   const result = await runSdScan(gateway([bitunix, legacy]), ["BTCUSDT"], persisted);
   assert.deepEqual(result.errors, []);
   assert.equal(result.market.length, 1);
@@ -238,6 +238,10 @@ test("an active legacy plan cannot suppress new Bitunix sibling windows", async 
   assert.equal(hits.length, 2);
   assert.deepEqual(hits.find((hit) => hit.timeframe === held.timeframe)?.lastPrice, 100);
   assert.equal(hits.find((hit) => hit.timeframe !== held.timeframe)?.exchange, "bitunix");
+  const fromPublication = scannerFromBoard({ result, stale: false, refreshing: false }, ["BTCUSDT"], true);
+  const pinned = fromPublication.opportunities.find(row => row.timeframe === held.timeframe)!;
+  assert.deepEqual(pinned.sparkline, candles.slice(held.timeframe === "1H" ? -24 : -96).map(bar => bar.close));
+  assert.notDeepEqual(pinned.sparkline, result.market[0].sparkline);
   const slots = store(hits);
   const board = await runScanner(gateway([bitunix, legacy]), ["BTCUSDT"], slots);
   assert.equal(board.opportunities.length, 2);
@@ -255,7 +259,7 @@ test("scanner uses the published slots, masks unverified prices and enforces the
   const result = await runSdScan(gateway([source("binance", 100)]), ["BTCUSDT"]);
   const original = [...result.demand, ...result.supply][0];
   assert.ok(original);
-  const plan = { ...original, exchange: "bitunix" as const, confidence: 48, lastPrice: 101 };
+  const plan = { ...original, exchange: "bitunix" as const, sparkline24h: undefined, confidence: 48, lastPrice: 101 };
   const pending = { ...plan, timeframe: "4H" as const, lastPrice: undefined, verificationPending: true as const };
   const hits = [{ ...plan, timeframe: "1H" as const }, { ...plan, timeframe: "15m" as const }, pending,
     { ...plan, symbol: "OTHERUSDT", base: "OTHER", confidence: 99 }];

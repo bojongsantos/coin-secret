@@ -161,6 +161,26 @@ function harness() {
     autoScale: () => automatic, manualPriceRanges: () => manualPriceRanges };
 }
 
+test("panning requests history before the left edge without repeated reads or moving the view", () => {
+  const page = harness();
+  let requests = 0;
+  page.props.onLoadMoreHistory = () => { requests++; };
+  page.render();
+  page.pan({ from: 160, to: 240 });
+  assert.equal(requests, 0);
+  page.pan({ from: 60, to: 140 });
+  assert.equal(requests, 1);
+  page.pan({ from: 82, to: 162 });
+  page.pan({ from: 2, to: 82 });
+  assert.equal(requests, 1);
+  page.grow("prepend");
+  page.render();
+  assert.deepEqual(page.range(), { from: 3, to: 83 });
+  page.pan({ from: 150, to: 230 });
+  page.pan({ from: 30, to: 110 });
+  assert.equal(requests, 2);
+});
+
 test("only healthy streams and polls with the current displayed candle can show Live", () => {
   const page = harness();
   const latest = (page.props.data as { candles: Candle[] }).candles.at(-1)!;

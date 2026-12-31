@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MarketDataPort } from "@/core/application/ports/market-data-port";
-import { loadMarketSnapshot } from "@/core/application/market-data/source-selection";
+import { loadMarketSnapshot, sourcesForNewSetups } from "@/core/application/market-data/source-selection";
 import { hasCandleGap, recoverLiveSnapshot } from "@/core/application/market-data/live-recovery";
 import {
   fetchListingTime,
@@ -445,13 +445,37 @@ export function useLiveAnalysis(
 
     /** Phase one: the newest window, so the chart is usable immediately. */
     async function loadRecent() {
-      // Ask for the selected range, not a fixed page, so a short range never
-      // arrives padded with history the user did not ask to see.
-      const wanted = estimateRangeCandles(range, timeframe);
-      const recentLimit = publishedRef.current ? HISTORY_PAGE_SIZE : Math.min(HISTORY_PAGE_SIZE, wanted ?? HISTORY_PAGE_SIZE);
+      const publication = loadPublished();
+      const limit = Math.min(HISTORY_PAGE_SIZE, estimateRangeCandles(range, timeframe) ?? HISTORY_PAGE_SIZE);
+      const defaults = sourcesForNewSetups(marketDataSources);
+      // Only overlap reads when the chart needs the same full window with or
+      // without a plan. The publication still decides the venue and levels.
+      const early = limit === HISTORY_PAGE_SIZE && defaults.length === 1 && defaults[0].exchange === "bitunix"
+        ? new AbortController() : undefined;
+      const firstBucket = currentBarTime();
+      const pending = early && loadMarketSnapshot(defaults, {
+        symbol, timeframe, limit, signal: AbortSignal.any([controller.signal, early.signal]),
+      }).then(
+        snapshot => ({ snapshot, received: Date.now() }),
+        (error: unknown) => ({ error }),
+      );
       try {
-        const snapshot = await loadMarketSnapshot(marketDataSources, {
-          symbol, timeframe, limit: recentLimit, signal: controller.signal,
+        await publication;
+        if (cancelled) return;
+        let snapshot;
+        if (pending && (!publishedExchange || publishedExchange === "bitunix")) {
+          const result = await pending;
+          if (cancelled) return;
+          if ("error" in result) throw result.error;
+          // A slow plan lookup can outlive the live quote or cross a candle boundary.
+          if (firstBucket === currentBarTime() && Date.now() - result.received < 2_000) {
+            snapshot = result.snapshot;
+          }
+        } else {
+          early?.abort();
+        }
+        snapshot ??= await loadMarketSnapshot(marketDataSources, {
+          symbol, timeframe, limit: publishedRef.current ? HISTORY_PAGE_SIZE : limit, signal: controller.signal,
         }, publishedExchange);
         if (cancelled) return;
         selectedData = snapshot.marketData;
@@ -620,8 +644,6 @@ export function useLiveAnalysis(
       if (starting || cancelled || document.visibilityState === "hidden" || navigator.onLine === false) return;
       if (recoveryTimer) clearTimeout(recoveryTimer);
       starting = true;
-      await loadPublished();
-      if (cancelled) { starting = false; return; }
       await loadRecent();
       starting = false;
       // Nothing loaded means the symbol failed outright; clear the history
@@ -697,6 +719,9 @@ export function useLiveAnalysis(
         },
       );
       else setStreamStatus("fallback");
+      // A delayed first live frame must not cost another polling interval.
+      // Recover the real tail, including the last close, before marking it fresh.
+      if (selectedExchange === "bitunix" && !contiguous) void pollLatest();
       pollTimer = setInterval(() => {
         if (freshAt && Date.now() - freshAt >= DELAYED_AFTER_MS) setConnectionState("delayed");
         if (!hasFreshStream() || needsReconciliation()) void pollLatest();

@@ -18,6 +18,14 @@ const snapshot = "&timeframe=15m&includeTicker=1";
 
 function setup(failure?: "candles" | "ticker" | "empty" | "onlyLive", current = live, previous = closed) {
   const signals: AbortSignal[] = [];
+  const priority: boolean[] = [];
+  async function tickerRead(symbol: string, signal: AbortSignal, foreground: boolean) {
+    priority.push(foreground);
+    signals.push(signal);
+    assert.equal(symbol, ticker.symbol);
+    if (failure === "ticker") throw new Error("ticker failed");
+    return ticker;
+  }
   const dependencies: Record<string, unknown> = {
     "@/core/application/rate-limit/fixed-window": limits,
     "@/core/domain/market/symbol": symbols,
@@ -29,13 +37,9 @@ function setup(failure?: "candles" | "ticker" | "empty" | "onlyLive", current = 
         if (failure === "candles") throw new Error("candles failed");
         return failure === "empty" || failure === "onlyLive" ? [] : [previous];
       },
+      fetchBitunixChartTicker: (symbol: string, signal: AbortSignal) => tickerRead(symbol, signal, true),
       bitunixMarketData: {
-        async fetchTicker24h(symbol: string, signal: AbortSignal) {
-          signals.push(signal);
-          assert.equal(symbol, ticker.symbol);
-          if (failure === "ticker") throw new Error("ticker failed");
-          return ticker;
-        },
+        fetchTicker24h: (symbol: string, signal: AbortSignal) => tickerRead(symbol, signal, false),
       },
     },
     "@/infrastructure/market-data/bitunix-live-candle": {
@@ -52,7 +56,7 @@ function setup(failure?: "candles" | "ticker" | "empty" | "onlyLive", current = 
     require: (name: string) => dependencies[name],
   });
   const get = (query: string) => exports.GET!(new Request("https://example.test/api/market/bitunix?symbol=CFXUSDT" + query));
-  return { get, signals };
+  return { get, signals, priority };
 }
 
 test("chart snapshot starts both reads together with one deadline and merges the live bar", async () => {
@@ -64,6 +68,14 @@ test("chart snapshot starts both reads together with one deadline and merges the
   const result = await request;
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), { candles: [closed, live], ticker });
+});
+
+test("only a foreground snapshot promotes the ticker over queued scanner work", async () => {
+  const { get, priority } = setup();
+  for (const query of [snapshot, snapshot + "&startTime=900000", ""]) {
+    assert.equal((await get(query)).status, 200);
+  }
+  assert.deepEqual(priority, [true, false, false]);
 });
 
 test("standalone candles and ticker retain their shapes and share the 55-request quota with snapshots", async () => {

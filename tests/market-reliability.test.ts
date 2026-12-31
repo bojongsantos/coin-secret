@@ -36,9 +36,11 @@ test("permanent exchange errors do not retry; transient faults recover", async (
       setTimeout: (callback: () => void) => { queueMicrotask(callback); return 1; },
       fetch: async () => ++calls === 1 ? new Response("{}", { status }) : Response.json({ price: 42 }),
     });
-    const value = await api.requestExchangeJson("https://exchange.invalid", "/test", "Test") as { price: number };
+    let slots = 0;
+    const value = await api.requestExchangeJson("https://exchange.invalid", "/test", "Test", undefined, async () => { slots++; }) as { price: number };
     assert.equal(value.price, 42);
     assert.equal(calls, 2);
+    assert.equal(slots, 2, "retries also reserve a paced slot");
   }
 });
 

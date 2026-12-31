@@ -9,7 +9,6 @@ import { ChartDataStatus } from "@/presentation/features/analysis/chart-data-sta
 import { useLiveAnalysis } from "@/presentation/hooks/use-live-analysis";
 import { useT } from "@/presentation/hooks/use-translate";
 import { AppShell } from "@/presentation/layout/app-shell";
-import { Reveal } from "@/presentation/ui/reveal";
 
 /**
  * One coin, opened on its own.
@@ -73,7 +72,7 @@ export function AnalysisClient({
         )}
 
         {analysis && (
-          <Reveal className="cs-panel p-4 sm:p-5">
+          <div className="cs-panel p-4 sm:p-5">
             <AnalysisView
               data={analysis}
               connectionState={connectionState}
@@ -87,7 +86,7 @@ export function AnalysisClient({
               history={history}
               onLoadMoreHistory={loadMoreHistory}
             />
-          </Reveal>
+          </div>
         )}
       </div>
     </AppShell>

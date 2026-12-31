@@ -26,10 +26,15 @@ export async function requestExchangeJson<T>(
   path: string,
   label: string,
   signal?: AbortSignal,
+  beforeAttempt?: () => Promise<void>,
 ): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     signal?.throwIfAborted();
+    if (beforeAttempt) {
+      await beforeAttempt();
+      signal?.throwIfAborted();
+    }
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
     let retryable = true;

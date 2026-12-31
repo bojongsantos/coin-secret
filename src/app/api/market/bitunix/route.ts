@@ -2,7 +2,7 @@ import { createFixedWindowLimiter } from "@/core/application/rate-limit/fixed-wi
 import { isValidBinanceSymbol } from "@/core/domain/market/symbol";
 import { isValidCandle } from "@/core/domain/market/candles";
 import { isTimeframe, TIMEFRAME_SECONDS } from "@/core/domain/market/timeframe";
-import { bitunixMarketData, fetchBitunixChartKlines } from "@/infrastructure/market-data/bitunix-client";
+import { bitunixMarketData, fetchBitunixChartKlines, fetchBitunixChartTicker } from "@/infrastructure/market-data/bitunix-client";
 import { readBitunixLiveCandle } from "@/infrastructure/market-data/bitunix-live-candle";
 import { getRequestIp, tooManyRequests } from "@/shared/server/http";
 
@@ -32,6 +32,8 @@ export async function GET(request: Request) {
     if (isTimeframe(timeframe)) {
       const barStart = Math.floor(Date.now() / interval) * interval;
       const includeLive = startTime <= barStart && endTime >= barStart;
+      // The initial chart competes with the scanner. Periodic tail repairs keep normal priority.
+      const readTicker = query.has("startTime") ? bitunixMarketData.fetchTicker24h : fetchBitunixChartTicker;
       const [closed, live, ticker] = await Promise.all([
         startTime < barStart
           ? fetchBitunixChartKlines({
@@ -41,7 +43,7 @@ export async function GET(request: Request) {
           })
           : Promise.resolve([]),
         includeLive ? readBitunixLiveCandle(symbol, timeframe) : Promise.resolve(undefined),
-        includeTicker ? bitunixMarketData.fetchTicker24h(symbol, signal) : undefined,
+        includeTicker ? readTicker(symbol, signal) : undefined,
       ]);
       const history = includeLive ? closed.filter(bar => bar.time * 1_000 < barStart) : closed;
       const previous = history.at(-1);

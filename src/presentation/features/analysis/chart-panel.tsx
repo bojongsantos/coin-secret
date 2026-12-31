@@ -366,8 +366,11 @@ export function ChartPanel({
     const onVisibleRange = (range: { from: number; to: number } | null) => {
       if (!range) return;
       visibleRangeRef.current = { from: range.from, to: range.to };
-      if (range.from > 20) historyRequestArmedRef.current = true;
-      if (range.from < 5 && historyRequestArmedRef.current && canLoadHistoryRef.current) {
+      // Give the next page time to arrive while the reader is still panning.
+      // Keep short listings from repeatedly probing for non-existent history.
+      const lead = liveCandlesRef.current.length >= 300 ? 80 : 5;
+      if (range.from > lead + 20) historyRequestArmedRef.current = true;
+      if (range.from < lead && historyRequestArmedRef.current && canLoadHistoryRef.current) {
         historyRequestArmedRef.current = false;
         void loadMoreHistoryRef.current();
       }

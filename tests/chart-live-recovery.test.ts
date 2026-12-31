@@ -61,7 +61,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function hookHarness() {
+function hookHarness(bitunixDefault = false) {
   let now = 1_800_000_000_000;
   let online = true;
   let symbol = "ZECUSDT";
@@ -124,7 +124,11 @@ function hookHarness() {
       },
     };
   }
-  const sourceList = [{ exchange: "binance", marketData: provider("binance") }, { exchange: "bybit", marketData: provider("bybit") }, { exchange: "bitunix", marketData: provider("bitunix") }];
+  const sourceList = [
+    { exchange: "binance", marketData: provider("binance"), pinnedOnly: bitunixDefault },
+    { exchange: "bybit", marketData: provider("bybit"), pinnedOnly: bitunixDefault },
+    { exchange: "bitunix", marketData: provider("bitunix") },
+  ];
   const exports: Record<string, unknown> = {};
   runInNewContext(ts.transpileModule(readFileSync("src/presentation/hooks/use-live-analysis.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -141,7 +145,7 @@ function hookHarness() {
       "@/core/application/market-data/source-selection": sources,
       "@/core/application/market-data/live-recovery": recovery,
       "@/core/application/market-data/history-loader": { HISTORY_PAGE_SIZE: 1000, fetchListingTime: async () => { listingReads++; return null; }, loadHistory: async (options: LoadHistoryOptions) => { historyReads++; const loader = nextHistory; nextHistory = null; return loader ? loader(options) : { candles: [], truncated: false, fromSeconds: 0 }; } },
-      "@/core/application/market-data/history-plan": { estimateRangeCandles: () => 100 },
+      "@/core/application/market-data/history-plan": { estimateRangeCandles: () => bitunixDefault ? 2161 : 100 },
       "@/core/domain/market/exchange": exchanges,
       "@/core/domain/market/timeframe": timeframes,
       "@/core/domain/market/candles": candleOperations,
@@ -201,6 +205,97 @@ function hookHarness() {
     stop: () => { for (const slot of slots) (slot as { cleanup?: () => void })?.cleanup?.(); },
   };
 }
+
+test("a full Bitunix window loads alongside the publication but never paints without confirmation", async () => {
+  const h = hookHarness(true);
+  const plan = { ...published("ZECUSDT"), exchange: "bitunix" };
+  const publication = deferred<Response>();
+  h.setupResponse(() => publication.promise);
+  const market = h.deferCandles();
+  const bars = Array.from({ length: 1000 }, (_, i) => candle(1_800_000_000 - (999 - i) * 900));
+  await h.flush();
+  assert.equal(h.setupReads(), 1);
+  assert.equal(h.reads.find(r => r.query)?.query?.limit, 1000);
+  market.resolve(bars);
+  await h.flush();
+  assert.equal(h.engine.length, 0);
+  publication.resolve(Response.json({ setup: plan }));
+  await h.flush();
+  assert.equal(h.reads.filter(r => r.query).length, 1);
+  assert.deepEqual(h.engine.at(-1)?.setup, plan);
+  assert.deepEqual(Array.from(h.view().analysis!.chartData.candles), bars);
+  h.stop();
+});
+
+test("an older publication cancels the speculative market without waiting or mixing feeds", async () => {
+  const h = hookHarness(true);
+  const unused = h.deferCandles();
+  await h.flush();
+  const probe = h.reads.find(r => r.exchange === "bitunix" && r.query);
+  assert.equal(probe?.query?.signal?.aborted, true);
+  assert.equal(h.view().exchange, "binance");
+  assert.deepEqual(h.engine.at(-1)?.setup, published("ZECUSDT"));
+  unused.resolve([candle(1_800_000_000)]);
+  await h.flush();
+  assert.ok(h.engine.every(read => read.exchange === "Binance"));
+  h.stop();
+});
+
+test("the first parallel read cannot carry prices through a slow publication or candle rollover", async () => {
+  for (const delay of [2_100, 900_000]) {
+    const h = hookHarness(true);
+    const publication = deferred<Response>();
+    h.setupResponse(() => publication.promise);
+    await h.flush();
+    h.elapse(delay);
+    h.setPrice(105);
+    const plan = { ...published("ZECUSDT"), exchange: "bitunix" };
+    publication.resolve(Response.json({ setup: plan }));
+    await h.flush();
+    assert.equal(h.reads.filter(r => r.query).length, 2);
+    assert.equal(h.engine.at(-1)?.ticker.lastPrice, 105);
+    assert.deepEqual(h.engine.at(-1)?.setup, plan);
+    assert.equal(h.engine.at(-1)?.candles.at(-1)?.time, delay === 900_000 ? 1_800_000_900 : 1_800_000_000);
+    h.stop();
+  }
+});
+
+test("a closed-only Bitunix window immediately reconciles the missing live bar and retains all levels", async () => {
+  const h = hookHarness(true);
+  const plan = { ...published("ZECUSDT"), exchange: "bitunix" };
+  h.setPlan(plan);
+  const first = h.deferCandles();
+  const bars = Array.from({ length: 1000 }, (_, i) => candle(1_800_000_000 - (1000 - i) * 900));
+  first.resolve(bars);
+  await h.flush();
+  assert.equal(h.reads.filter(r => r.query).length, 2);
+  await h.advance(400);
+  assert.deepEqual(Array.from(h.view().analysis!.chartData.candles), [...bars, candle(1_800_000_000)]);
+  assert.equal(h.view().connectionState, "polling");
+  assert.deepEqual(h.engine.at(-1)?.setup, plan);
+  h.stop();
+});
+
+test("a rapid switch aborts both pending reads and late results cannot replace the next setup", async () => {
+  const h = hookHarness(true);
+  const publication = deferred<Response>();
+  const market = h.deferCandles();
+  let setupSignal: AbortSignal | undefined;
+  h.setupResponse(signal => { setupSignal = signal; return publication.promise; });
+  await h.flush();
+  const old = h.reads.find(r => r.query);
+  const plan = { ...published("BTCUSDT", "1H"), exchange: "bitunix" };
+  h.setPlan(plan);
+  h.switchTo("BTCUSDT", "1H");
+  await h.flush();
+  assert.ok(setupSignal?.aborted && old?.query?.signal?.aborted);
+  publication.resolve(Response.json({ setup: published("ZECUSDT") }));
+  market.resolve([candle(1_800_000_000)]);
+  await h.flush();
+  assert.deepEqual(h.engine.at(-1)?.setup, plan);
+  assert.ok(h.engine.every(read => read.symbol === "BTCUSDT" && read.timeframe === "1H"));
+  h.stop();
+});
 
 test("Bitunix opens the full chart without a listing probe and pages backwards only on scroll", async () => {
   for (const timeframe of timeframes.TIMEFRAMES) {
@@ -282,11 +377,13 @@ test("a fresh Bitunix ticker with only closed bars keeps the plan but waits for 
   h.setPlan(plan);
   const initial = h.deferCandles();
   await h.flush();
+  h.missRecoveryBar(); // The immediate tail repair also lacks an interval.
   initial.resolve([candle(1_799_998_200), candle(1_799_999_100)]);
   await h.flush();
   assert.equal(h.view().connectionState, "delayed");
   assert.equal(h.view().lastUpdated, null);
   assert.equal((h.engine.at(-1)?.setup as typeof plan).entry, plan.entry);
+  h.missRecoveryBar(false);
   await h.advance(4_000);
   assert.equal(h.view().connectionState, "polling");
   await h.advance(400); // allow the throttled chart repaint

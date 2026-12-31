@@ -1,6 +1,7 @@
 import type { KlineQuery, MarketDataPort } from "@/core/application/ports/market-data-port";
 import { isCompleteCandleWindow } from "@/core/domain/market/candles";
 import type { Candle, MarketTicker, Timeframe } from "@/core/domain/models";
+import { createBitunixPacer } from "@/infrastructure/market-data/bitunix-pacer";
 import { exchangeNumber, requestExchangeJson } from "@/infrastructure/market-data/exchange-http";
 
 const baseUrl = "https://fapi.bitunix.com";
@@ -31,11 +32,12 @@ interface BitunixCache {
   minuteWindows: Map<string, Candle[]>;
   precision: Map<string, number>;
   fourHourReady: boolean;
-  nextRequestAt: number;
+  waitForSlot: ReturnType<typeof createBitunixPacer>;
 }
 const shared = globalThis as typeof globalThis & { coinSecretBitunix?: BitunixCache };
 const cache: BitunixCache = shared.coinSecretBitunix ??= {
-  recentWindows: new Map(), failedWindows: new Map(), minuteWindows: new Map(), precision: new Map(), fourHourReady: false, nextRequestAt: 0,
+  recentWindows: new Map(), failedWindows: new Map(), minuteWindows: new Map(), precision: new Map(), fourHourReady: false,
+  waitForSlot: createBitunixPacer(),
 };
 const { recentWindows, failedWindows, minuteWindows } = cache;
 const recentWindowCapacity = 900;
@@ -50,28 +52,10 @@ export function recordWindowRead(symbol: string, timeframe: Timeframe, ready: bo
   }
 }
 
-// Space requests from concurrent workers below the documented 10 requests/s/IP.
-
-async function request(path: string, signal?: AbortSignal): Promise<Fields[]> {
-  signal?.throwIfAborted();
-  const now = performance.now();
-  const wait = Math.max(0, cache.nextRequestAt - now);
-  cache.nextRequestAt = now + wait + 125;
-  if (wait) {
-    await new Promise<void>((resolve, reject) => {
-      const abort = () => {
-        clearTimeout(timer);
-        reject(signal?.reason);
-      };
-      const timer = setTimeout(() => {
-        signal?.removeEventListener("abort", abort);
-        resolve();
-      }, wait);
-      signal?.addEventListener("abort", abort, { once: true });
-    });
-  }
+async function request(path: string, signal?: AbortSignal, foreground = false): Promise<Fields[]> {
   const result = await requestExchangeJson<{ code: number; data: Fields[] }>(
     baseUrl, `/api/v1/futures/market/${path}`, label, signal,
+    () => cache.waitForSlot(foreground, signal),
   );
   if (result.code !== 0 || !Array.isArray(result.data)) throw new Error(`Bitunix market error ${result.code}`);
   return result.data;
@@ -98,7 +82,12 @@ function toTicker(row: Fields, symbol: string): MarketTicker {
   };
 }
 
-async function readKlines(query: KlineQuery, limit: number, interval = intervals[query.timeframe], closedBefore?: number): Promise<Candle[]> {
+async function readKlines(
+  query: KlineQuery,
+  limit: number,
+  { interval = intervals[query.timeframe], closedBefore, foreground = false }:
+    { interval?: string; closedBefore?: number; foreground?: boolean } = {},
+): Promise<Candle[]> {
   const scale = priceScale(query.symbol);
   const candles = new Map<number, Candle>();
   let endTime = query.endTime === undefined ? closedBefore : Math.floor(query.endTime) + 1;
@@ -111,11 +100,11 @@ async function readKlines(query: KlineQuery, limit: number, interval = intervals
     });
     if (endTime !== undefined) params.set("endTime", String(endTime));
     const path = `kline?${params}`;
-    let rows = await request(path, query.signal);
+    let rows = await request(path, query.signal, foreground);
     // The venue can return a successful response with an empty page during
     // a live scan. Explicit historical windows can legitimately be empty.
     if (rows.length === 0 && query.startTime === undefined && query.endTime === undefined) {
-      rows = await request(path, query.signal);
+      rows = await request(path, query.signal, foreground);
     }
     if (rows.length === 0) break;
     let earliest = Infinity;
@@ -153,7 +142,7 @@ async function readChartWindow(query: KlineQuery, count: number, end: number): P
       const before = end - offset * step;
       const read = () => readKlines({
         ...query, startTime: before - size * step, endTime: before - 1,
-      }, size);
+      }, size, { foreground: true });
       return { size, before, read };
     });
     const chunks = await Promise.all(pages.map(page => page.read()));
@@ -175,7 +164,7 @@ async function readChartWindow(query: KlineQuery, count: number, end: number): P
   }
   // A short listing or an inconsistent page needs the original cursor walk.
   // Never splice a partial parallel result into the chart or the shared cache.
-  const bars = await readKlines(query, count, undefined, end);
+  const bars = await readKlines(query, count, { closedBefore: end, foreground: true });
   // An empty middle page can make the cursor stop early. If we have evidence
   // of an older trade, that short suffix cannot be the start of a listing.
   if ((oldestSeen !== undefined && (!bars.length || bars[0].time > oldestSeen))
@@ -207,7 +196,7 @@ async function loadKlines(query: KlineQuery, chart: boolean): Promise<Candle[]> 
   const bucket = Math.floor(Date.now() / step);
   const read = (count: number, end: number) => chart
     ? readChartWindow(query, count, end)
-    : readKlines(query, count, undefined, end);
+    : readKlines(query, count, { closedBefore: end });
   const cached = recentWindows.get(key);
   let candles: Candle[] | undefined;
   if (cached && cached.candles.length >= limit) {
@@ -279,7 +268,7 @@ export async function fetchBitunixMinutes(symbol: string, start: number, end: nu
   const offset = cached?.length ?? 0;
   const suffix = await readKlines({
     symbol, timeframe: "15m", startTime: (start + offset * 60) * 1000, endTime: end * 1000 - 1, signal,
-  }, count - offset, "1m");
+  }, count - offset, { interval: "1m" });
   if (!isCompleteCandleWindow(suffix, count - offset, 60, end, cached?.at(-1)?.close)) return [];
   const bars = cached ? cached.concat(suffix) : suffix;
   const latest = minuteWindows.get(key);
@@ -288,19 +277,25 @@ export async function fetchBitunixMinutes(symbol: string, start: number, end: nu
   return bars;
 }
 
+async function readTicker(symbol: string, signal?: AbortSignal, foreground = false) {
+  const contract = contractSymbol(symbol);
+  const rows = await request(`tickers?symbols=${encodeURIComponent(contract)}`, signal, foreground);
+  const row = rows.find((item) => item.symbol === contract);
+  if (!row) throw new Error(`No Bitunix ticker for ${symbol}`);
+  return toTicker(row, symbol);
+}
+
+export function fetchBitunixChartTicker(symbol: string, signal?: AbortSignal) {
+  return readTicker(symbol, signal, true);
+}
+
 export const bitunixMarketData: MarketDataPort = {
   orderPriceDecimals: symbol => cache.precision.get(symbol),
   fetchMinutes: fetchBitunixMinutes,
   unavailableWindow: (symbol, timeframe) => (failedWindows.get(`${symbol}:${timeframe}`) ?? 0) > Date.now(),
   get supportsFourHourScan() { return cache.fourHourReady; },
   fetchKlines: fetchBitunixKlines,
-  async fetchTicker24h(symbol, signal) {
-    const contract = contractSymbol(symbol);
-    const rows = await request(`tickers?symbols=${encodeURIComponent(contract)}`, signal);
-    const row = rows.find((item) => item.symbol === contract);
-    if (!row) throw new Error(`No Bitunix ticker for ${symbol}`);
-    return toTicker(row, symbol);
-  },
+  fetchTicker24h: readTicker,
   async fetchTickers24h(symbols, signal) {
     if (symbols.length === 0) return [];
     const wanted = new Map(symbols.map((symbol) => [contractSymbol(symbol), symbol]));

@@ -17,7 +17,6 @@ import { useLiveAnalysis } from "@/presentation/hooks/use-live-analysis";
 import { useMarketContext } from "@/presentation/hooks/use-market-context";
 import { useDashboardSignals } from "@/presentation/hooks/use-scanner";
 import { AppShell } from "@/presentation/layout/app-shell";
-import { Reveal } from "@/presentation/ui/reveal";
 import { useT } from "@/presentation/hooks/use-translate";
 
 export function DashboardClient() {
@@ -148,7 +147,7 @@ export function DashboardClient() {
             )}
 
             {analysis && (
-              <Reveal step={3}>
+              <div>
                 <AnalysisView
                   data={analysis}
                   connectionState={connectionState}
@@ -160,7 +159,7 @@ export function DashboardClient() {
                   history={history}
                   onLoadMoreHistory={loadMoreHistory}
                 />
-              </Reveal>
+              </div>
             )}
           </section>
         )}

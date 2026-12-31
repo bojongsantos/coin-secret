@@ -61,3 +61,12 @@ test("the hero paints its background before the video is ready", () => {
   assert.match(hero, /poster="\/media\/landing-hero-bg-poster\.jpg"/);
   assert.match(hero, /preload="auto"/);
 });
+
+test("the centered hero keeps a single launch action and the preview lives below it", () => {
+  assert.match(hero, /items-center justify-center [^"]*text-center/);
+  assert.match(hero, /landing\.heroA[\s\S]*<br \/>[\s\S]*landing\.heroB/);
+  assert.equal(hero.match(/<Link\b/g)?.length, 1);
+  assert.match(hero, /href="\/dashboard"/);
+  assert.doesNotMatch(hero, /SetupPreview/);
+  assert.match(landing.slice(landing.indexOf("function About")), /<SetupPreview/);
+});

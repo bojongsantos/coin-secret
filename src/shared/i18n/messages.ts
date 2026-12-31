@@ -655,8 +655,9 @@ export const MESSAGES = {
   "landing.nav.products": { id: "Produk", en: "Products" },
   "landing.nav.buyPremium": { id: "Beli Premium", en: "Buy Premium" },
   "landing.eyebrow": { id: "CoinSecret", en: "CoinSecret" },
-  "landing.heroA": { id: "Temukan setup.", en: "Spot the setup." },
-  "landing.heroB": { id: "Susun rencana.", en: "Map the trade." },
+  "landing.tryExample": { id: "Lihat contoh setup", en: "Explore a sample setup" },
+  "landing.heroA": { id: "Berhenti menyisir chart.", en: "Stop scrolling charts." },
+  "landing.heroB": { id: "Mulai temukan setup.", en: "Start finding setups." },
   "landing.preview": { id: "Contoh", en: "Example" },
   "landing.direction": { id: "Arah setup", en: "Setup direction" },
   "landing.levels": { id: "Level harga", en: "Price levels" },
@@ -701,8 +702,8 @@ export const MESSAGES = {
     en: "Supply and demand zones on {pairs} pairs, read by the same rules every time",
   },
   "landing.subhead": {
-    id: "CoinSecret memindai zona supply dan demand di pasar kripto. Lihat entry, target, dan stop loss langsung di chart.",
-    en: "CoinSecret scans crypto markets for supply and demand zones. See entry, targets and stop loss right on the chart.",
+    id: "CoinSecret memindai pasar untukmu dan menyerahkan rencana trading yang siap dieksekusi.",
+    en: "CoinSecret scans the market for you and delivers ready-to-execute trading plans.",
   },
   "landing.disclaimer": {
     id: "Not Financial Advice · DYOR · analisis teknikal berbasis aturan, bukan nasihat investasi",

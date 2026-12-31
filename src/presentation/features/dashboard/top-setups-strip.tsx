@@ -35,7 +35,7 @@ export function TopSetupsStrip({
 
   return (
     <section>
-      <h2 className="flex items-center gap-2.5 text-xl font-bold tracking-tight sm:text-[22px]">
+      <h2 className="flex items-center gap-2.5 text-xl font-bold tracking-tight sm:text-[1.375rem]">
         <CandlestickChart className="size-6 text-accent-blue" />
         {t("dashboard.topSetups")}
       </h2>

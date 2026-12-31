@@ -45,7 +45,7 @@ export function Panel({
   return (
     <section className="cs-panel min-w-0 p-3 sm:p-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 text-[20px] font-bold tracking-tight sm:text-[22px]">
+        <h2 className="flex items-center gap-2.5 text-[20px] font-bold tracking-tight sm:text-[1.375rem]">
           {icon}
           <span><TwoTone text={title} /></span>
         </h2>

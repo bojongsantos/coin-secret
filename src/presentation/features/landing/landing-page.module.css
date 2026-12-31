@@ -1,4 +1,4 @@
-/* The hero video and its overlaid chart use the dark palette in both themes. */
+/* The landing page uses the dark palette in both themes. */
 .landing {
   color-scheme: dark;
   --color-background: #060a13;
@@ -15,39 +15,166 @@
   --color-accent-2: #9bbaff;
 }
 
-.heroVideo {
-  opacity: .48;
-  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+.heroBackground {
+  background: #000 url("/media/landing-hero-bg-poster.jpg") center / cover no-repeat;
 }
 
-.heroLight {
+.heroVideo {
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+
+.heroGlow {
+  position: absolute;
+  pointer-events: none;
+  inset: 30% -10% -10%;
+  background: radial-gradient(ellipse 48% 86% at 50% 100%, rgb(47 76 155 / 68%), transparent 78%);
+}
+
+.launchButton {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 12rem;
+  padding: 1px;
+  background: rgb(255 255 255 / 14%);
+  box-shadow:
+    0 12px 38px -14px rgb(79 124 255 / 92%),
+    0 0 0 1px rgb(255 255 255 / 8%);
+  animation: button-aura 3.2s ease-in-out infinite;
+}
+
+.launchButton::before {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220%;
+  aspect-ratio: 1;
+  content: "";
+  background: conic-gradient(
+    from 20deg,
+    transparent 0deg 255deg,
+    rgb(115 171 255 / 18%) 278deg,
+    rgb(220 234 255 / 92%) 316deg,
+    #fff 329deg,
+    rgb(141 113 255 / 64%) 343deg,
+    transparent 360deg
+  );
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: border-beam 2.8s linear infinite;
+}
+
+.launchButtonInner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: 0 1.45rem;
+  background: #4d75ff;
+}
+
+.launchButtonInner::after {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse 57% 66% at 76% 50%, rgb(45 89 222 / 30%), transparent);
+  content: "";
+  background: linear-gradient(
+    108deg,
+    transparent 23%,
+    rgb(255 255 255 / 8%) 38%,
+    rgb(255 255 255 / 28%) 48%,
+    transparent 63%
+  );
+  transform: translateX(-135%);
+  animation: button-sheen 3.7s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
 }
 
-.highlight {
-  background: linear-gradient(110deg, #72a0ff, #c3dcff);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
+.launchButtonInner > * {
+  position: relative;
+  z-index: 1;
 }
 
-.launch {
-  color: white;
-  background: linear-gradient(105deg, #3554cf, #406cf1);
-  box-shadow: inset 0 1px rgb(255 255 255 / 25%), 0 8px 30px -10px rgb(55 105 255 / 70%);
-  transition: translate 180ms ease, filter 180ms ease;
+.launchButton:focus-visible {
+  outline: 2px solid #b9d1ff;
+  outline-offset: 5px;
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .launch:hover {
-    translate: 0 -2px;
-    filter: brightness(1.12);
+@keyframes border-beam {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
   }
 }
 
-@media (forced-colors: active) {
-  .highlight { color: CanvasText; }
+@keyframes button-sheen {
+  0%,
+  42% {
+    transform: translateX(-135%);
+  }
+
+  72%,
+  100% {
+    transform: translateX(135%);
+  }
+}
+
+@keyframes button-aura {
+  0%,
+  100% {
+    box-shadow:
+      0 12px 38px -14px rgb(79 124 255 / 74%),
+      0 0 0 1px rgb(255 255 255 / 8%);
+  }
+
+  50% {
+    box-shadow:
+      0 15px 46px -12px rgb(112 91 255 / 95%),
+      0 0 0 1px rgb(255 255 255 / 13%);
+  }
+}
+
+.launchButtonInner > svg {
+  position: absolute;
+  right: 1.2rem;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .launchButtonInner > * {
+    transition: translate 200ms ease, opacity 200ms ease;
+  }
+
+  .launchButtonInner > svg {
+    translate: -0.5rem 0;
+  }
+
+  .heroGlow {
+    transition: transform 500ms ease;
+  }
+
+  section:has(.launchButton:is(:hover, :focus-visible, :active)) > .heroGlow {
+    transform: scale(1.08);
+  }
+}
+
+.launchButton:is(:hover, :focus-visible, :active) .launchButtonInner > span {
+  translate: -0.6rem 0;
+}
+
+.launchButton:is(:hover, :focus-visible, :active) .launchButtonInner > svg {
+  translate: 0;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launchButton,
+  .launchButton::before,
+  .launchButtonInner::after {
+    animation: none;
+  }
 }

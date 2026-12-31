@@ -77,6 +77,15 @@ body {
   height: 100%;
 }
 
+/* Compact desktop spacing without scaling the chart canvas or touch targets. */
+@media (min-width: 1024px) and (pointer: fine) {
+  html {
+    font-size: 90%;
+    --text-xs: max(0.75rem, 11px);
+    --text-sm: max(0.875rem, 13px);
+  }
+}
+
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
@@ -175,15 +184,19 @@ body {
  * sideways for anyone who had collapsed the rail.
  */
 @media (min-width: 1024px) {
-  .cs-app { --rail-gap: clamp(1rem, 1.45vw, 1.75rem); }
+  .cs-app {
+    --rail-gap: clamp(1rem, 1.3vw, 1.75rem);
+    --rail-expanded: 14.5rem;
+    --rail-collapsed: 4.5rem;
+  }
   .app-main {
-    padding-left: calc(232px + 2 * var(--rail-gap));
+    padding-left: calc(var(--rail-expanded) + 2 * var(--rail-gap));
     /* The rail animates its own width; without this the column it makes room
        for would snap to the new offset while the rail was still moving. */
     transition: padding-left 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
   }
   html[data-sidebar="collapsed"] .app-main {
-    padding-left: calc(72px + 2 * var(--rail-gap));
+    padding-left: calc(var(--rail-collapsed) + 2 * var(--rail-gap));
   }
 }
 

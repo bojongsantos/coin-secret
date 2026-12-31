@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUpRight, ChartCandlestick, LayoutDashboard, Mail, Newspaper, Send } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, ChartCandlestick, ChevronDown, LayoutDashboard, Mail, Newspaper, Send } from "lucide-react";
 import { PublicLinks } from "@/presentation/features/legal/public-links";
 import { PlanChooser, freeActionClass, proActionClass } from "@/presentation/features/pricing/period-options";
 import { type BillingPeriod, type BillingQuote, formatMoney } from "@/core/domain/billing/plans";
@@ -66,7 +66,11 @@ function Socials({ className = "" }: { className?: string }) {
 
 function Hero({ t }: { t: Translate }) {
   return (
-    <section className="relative flex min-h-[calc(100dvh-var(--landing-bar))] flex-col justify-center overflow-hidden">
+    <section className="relative flex min-h-[calc(100dvh-var(--landing-bar))] flex-col overflow-hidden">
+      <div
+        aria-hidden="true"
+        className={`${styles.heroBackground} pointer-events-none absolute inset-0`}
+      />
       <video
         aria-hidden="true"
         className={`${styles.heroVideo} pointer-events-none absolute inset-0 size-full object-cover`}
@@ -83,32 +87,47 @@ function Hero({ t }: { t: Translate }) {
           media="(prefers-reduced-motion: no-preference)"
         />
       </video>
-      <div aria-hidden className={styles.heroLight} />
-      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-9 sm:max-w-2xl sm:px-8 sm:py-14 lg:max-w-7xl lg:grid-cols-[1fr_1.13fr] lg:gap-12 lg:px-10">
-        <Reveal stagger className="min-w-0 text-center lg:text-left">
-          <h1 className="text-[clamp(2rem,9.7vw,3.5rem)] leading-[1.06] font-bold tracking-[-0.055em] lg:text-[clamp(3rem,4.8vw,4.25rem)]">
-            {t("landing.heroA")}
-            <br />
-            <span className={styles.highlight}>{t("landing.heroB")}</span>
-          </h1>
-          <p className="mx-auto mt-4 max-w-[29rem] text-pretty text-[15px] leading-relaxed text-slate-300 sm:mt-5 sm:text-lg lg:mx-0">
-            {t("landing.subhead")}
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:mt-8 sm:gap-4 lg:justify-start">
-            <Link href="/dashboard" className={`${styles.launch} group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold sm:px-6 sm:text-base`}>
-              {t("landing.launchApp")}
-              <ArrowRight aria-hidden className="size-4 transition-transform motion-safe:group-hover:translate-x-1" />
-            </Link>
-            <a href="#about" className="group inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-200 transition-colors hover:text-white sm:text-base">
-              {t("landing.howItWorks")}
-              <ArrowDown aria-hidden className="size-4 transition-transform motion-safe:group-hover:translate-y-1" />
-            </a>
-          </div>
-        </Reveal>
-        <Reveal step={2}>
-          <SetupPreview />
-        </Reveal>
-      </div>
+      {/* Keep the headline readable through every frame of the supplied
+          background while preserving its blue-violet depth. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(5,7,13,0.48)_0%,rgba(5,7,13,0.2)_42%,rgba(5,7,13,0.72)_100%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_72%_65%_at_50%_44%,transparent_22%,rgba(5,7,13,0.2)_62%,rgba(5,7,13,0.68)_100%)]"
+      />
+      <div aria-hidden="true" className={styles.heroGlow} />
+
+      <Reveal
+        stagger
+        className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 pb-16 pt-10 text-center sm:px-5 sm:pb-28 sm:pt-16"
+      >
+        <h1 className="cs-heading-gradient text-balance text-[clamp(1.4rem,7.5vw,2.5rem)] font-bold leading-[1.16] tracking-[-0.03em] sm:text-[3.25rem] lg:text-[4.25rem]">
+          {t("landing.heroA")}
+          <br />
+          <span>{t("landing.heroB")}</span>
+        </h1>
+        <p className="mt-6 max-w-2xl text-pretty text-[14.5px] leading-relaxed text-white/70 sm:text-base">
+          {t("landing.subhead")}
+        </p>
+        <Link
+          href="/dashboard"
+          className={`${styles.launchButton} mt-9 inline-flex h-12 items-center rounded-full text-[15px] font-bold text-white motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-95`}
+        >
+          <span className={styles.launchButtonInner}>
+            <span>{t("landing.launchApp")}</span>
+            <ArrowRight aria-hidden className="size-4" />
+          </span>
+        </Link>
+      </Reveal>
+      <a
+        href="#about"
+        aria-label={t("landing.howItWorks")}
+        className="absolute inset-x-0 bottom-3 mx-auto grid size-11 place-items-center rounded-full text-white/60 hover:bg-white/5 hover:text-white motion-safe:transition-transform motion-safe:hover:translate-y-1 sm:bottom-6"
+      >
+        <ArrowDown aria-hidden className="size-5" />
+      </a>
     </section>
   );
 }
@@ -135,6 +154,13 @@ function About({ t }: { t: Translate }) {
           </Link>
         ))}
       </Reveal>
+      <details className="group mx-auto mt-8 max-w-2xl">
+        <summary className="mx-auto flex min-h-11 w-fit list-none items-center gap-2 rounded-full border border-border-strong px-5 text-sm font-semibold text-accent-2 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+          {t("landing.tryExample")}
+          <ChevronDown aria-hidden className="size-4 group-open:rotate-180 motion-safe:transition-transform" />
+        </summary>
+        <div className="mt-5"><SetupPreview /></div>
+      </details>
     </section>
   );
 }

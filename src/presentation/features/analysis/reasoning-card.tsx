@@ -43,7 +43,7 @@ export function ReasoningCard({ sections, prominent = false }: { sections: Reaso
 
   return (
     <section>
-      <h2 className={`${prominent ? "text-[22px] sm:text-[24px]" : "text-[20px] sm:text-[22px]"} font-bold tracking-tight`}>{t("plan.reasoning")}</h2>
+      <h2 className={`${prominent ? "text-[22px] sm:text-[1.5rem]" : "text-[20px] sm:text-[1.375rem]"} font-bold tracking-tight`}>{t("plan.reasoning")}</h2>
 
       <div className="mt-5 grid gap-3 xl:grid-cols-[1fr_1fr_1.75fr] [&>*]:min-w-0">
         <div className="grid gap-3">

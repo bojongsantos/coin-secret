@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { usePlan } from "@/presentation/features/access/plan-provider";
 import { useT } from "@/presentation/hooks/use-translate";
+import { UPCOMING_NAV, UpcomingNavItem } from "@/presentation/layout/upcoming-nav";
 import type { MessageKey } from "@/shared/i18n/messages";
 
 interface Item {
@@ -79,7 +80,7 @@ export function MobileNav({
     };
   }, [open, onOpenChange]);
 
-  const isActive = (href: string) => href !== "#" && pathname.startsWith(href);
+  const isActive = (href: string) => pathname.startsWith(href);
 
   return (
     <>
@@ -118,6 +119,9 @@ export function MobileNav({
                     <item.icon className="size-4 text-muted-2" />
                     {t(item.label)}
                   </Link>
+              ))}
+              {UPCOMING_NAV.map((item) => (
+                <UpcomingNavItem key={item.id} item={item} mode="mobile" t={t} />
               ))}
             </div>
           </div>

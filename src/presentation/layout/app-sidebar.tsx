@@ -10,6 +10,7 @@ import {
 import { usePlan } from "@/presentation/features/access/plan-provider";
 import { useSidebarState } from "@/presentation/hooks/use-ui-preference";
 import { useT } from "@/presentation/hooks/use-translate";
+import { UPCOMING_NAV, UpcomingNavItem } from "@/presentation/layout/upcoming-nav";
 import { BrandLockup, BrandMark, BRAND_NAME } from "@/presentation/ui/brand-logo";
 import type { MessageKey } from "@/shared/i18n/messages";
 import { toggledSidebar } from "@/shared/lib/ui-preferences";
@@ -21,17 +22,14 @@ interface NavItem {
   icon: typeof LayoutGrid;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const NAV_ITEMS: (NavItem | (typeof UPCOMING_NAV)[number])[] = [
   { id: "dashboard", label: "nav.dashboard", href: "/dashboard", icon: LayoutGrid },
   { id: "signals", label: "nav.signals", href: "/signals", icon: CandlestickChart },
+  ...UPCOMING_NAV,
   { id: "news", label: "nav.news", href: "/news", icon: Newspaper },
   { id: "pricing", label: "nav.pricing", href: "/pricing", icon: CreditCard },
   { id: "account", label: "nav.account", href: "/account", icon: UserCog },
 ];
-
-/** The width the main column is offset by, expanded and collapsed. */
-export const SIDEBAR_WIDTH = 232;
-export const SIDEBAR_WIDTH_COLLAPSED = 72;
 
 /**
  * The app's left rail.
@@ -55,7 +53,7 @@ export function AppSidebar() {
   return (
     <aside
       className="cs-sidebar fixed z-30 hidden transition-[width] duration-[220ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] lg:block"
-      style={{ width: collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH }}
+      style={{ width: collapsed ? "var(--rail-collapsed)" : "var(--rail-expanded)" }}
     >
       <div className="cs-panel cs-sidebar-panel flex h-full flex-col overflow-y-auto overflow-x-hidden">
         <div className={`flex h-20 shrink-0 items-center ${collapsed ? "justify-center px-2" : "px-5"}`}>
@@ -66,6 +64,9 @@ export function AppSidebar() {
 
         <nav aria-label={t("nav.primary")} className={`grow space-y-1.5 pb-5 ${collapsed ? "px-2" : "px-4"}`}>
           {NAV_ITEMS.map((item) => {
+            if (!("href" in item)) {
+              return <UpcomingNavItem key={item.id} item={item} mode={collapsed ? "collapsed" : "expanded"} t={t} />;
+            }
             if (item.id === "account" && !authenticated) return null;
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
             const label = t(item.label);

@@ -59,7 +59,7 @@
 }
 
 .cs-topbar > div {
-  padding: 9px;
+  padding: 0.5625rem;
   background: var(--cs-panel-fill);
   border: 1px solid var(--cs-edge);
   border-radius: 16px;
@@ -89,8 +89,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 2.5rem;
+  height: 2.5rem;
   flex-shrink: 0;
   border-radius: 10px;
   color: var(--color-muted);
@@ -116,6 +116,10 @@
 
 :root[data-theme="light"] .cs-app .cs-heading-gradient {
   background-image: linear-gradient(100deg, #181820, #686879);
+}
+
+@media (forced-colors: active) {
+  .cs-heading-gradient { background: none; color: CanvasText; }
 }
 
 .cs-analysis-grid {
@@ -157,7 +161,7 @@
 @media (min-width: 1024px) {
   .cs-app .app-main { padding-right: var(--rail-gap); padding-bottom: var(--rail-gap); }
   .cs-app .app-main > main { padding: 0; }
-  .cs-topbar { padding: var(--rail-gap) 0 16px; }
+  .cs-topbar { padding: var(--rail-gap) 0 1rem; }
 }
 
 @media (min-width: 1280px) {

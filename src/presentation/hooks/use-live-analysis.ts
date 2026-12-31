@@ -21,7 +21,7 @@ import { needsQuoteVerification } from "@/core/domain/analysis/signal-filters";
 import { setupSignature } from "@/core/domain/analysis/setup-signature";
 import { isMarketExchange, type MarketExchange } from "@/core/domain/market/exchange";
 import { TIMEFRAME_SECONDS } from "@/core/domain/market/timeframe";
-import { applyRecentCandles, olderThan, upsertLatestCandle } from "@/core/domain/market/candles";
+import { applyRecentCandles, isCompleteCandleWindow, isValidCandle, olderThan, upsertLatestCandle } from "@/core/domain/market/candles";
 import type { AnalysisResult, Candle, MarketTicker, Timeframe } from "@/core/domain/models";
 import { marketDataSources } from "@/infrastructure/market-data/market-data-provider";
 import { useLocale } from "@/presentation/hooks/use-ui-preference";
@@ -590,6 +590,15 @@ export function useLiveAnalysis(
         });
         if (cancelled) return;
         if (batch.length === 0) exhausted = true;
+        else if (selectedExchange === "bitunix") {
+          // Check both sides of the join, including an open carried from the
+          // preceding close. A broken page must leave the scroll cursor intact.
+          const step = TIMEFRAME_SECONDS[timeframe];
+          if (!isCompleteCandleWindow(batch, batch.length, step, oldest)
+            || !isValidCandle(series()[0], batch.at(-1)!.close)) {
+            throw new Error("Incomplete chart history");
+          }
+        }
         // A scroll-triggered page is the one case the user is waiting to see,
         // so it goes straight to the chart.
         prependOlder(batch);
@@ -693,7 +702,13 @@ export function useLiveAnalysis(
         if (!hasFreshStream() || needsReconciliation()) void pollLatest();
       }, FALLBACK_POLL_MS);
       repaintRef.current = () => publish();
-      await loadRange();
+      // Bitunix pages backwards. A start-only listing probe returns the latest
+      // bar and would incorrectly prevent paging past the first chart window.
+      if (selectedExchange === "bitunix") {
+        setHistory({ loading: false, progress: null, error: null, truncated: false, reachedStart: false });
+      } else {
+        await loadRange();
+      }
     }
 
     function resume() {

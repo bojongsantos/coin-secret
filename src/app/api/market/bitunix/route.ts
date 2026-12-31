@@ -2,7 +2,7 @@ import { createFixedWindowLimiter } from "@/core/application/rate-limit/fixed-wi
 import { isValidBinanceSymbol } from "@/core/domain/market/symbol";
 import { isValidCandle } from "@/core/domain/market/candles";
 import { isTimeframe, TIMEFRAME_SECONDS } from "@/core/domain/market/timeframe";
-import { bitunixMarketData } from "@/infrastructure/market-data/bitunix-client";
+import { bitunixMarketData, fetchBitunixChartKlines } from "@/infrastructure/market-data/bitunix-client";
 import { readBitunixLiveCandle } from "@/infrastructure/market-data/bitunix-live-candle";
 import { getRequestIp, tooManyRequests } from "@/shared/server/http";
 
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
       const includeLive = startTime <= barStart && endTime >= barStart;
       const [closed, live, ticker] = await Promise.all([
         startTime < barStart
-          ? bitunixMarketData.fetchKlines({
+          ? fetchBitunixChartKlines({
             symbol, timeframe, limit, signal,
             startTime: query.has("startTime") ? startTime : undefined,
             endTime: query.has("endTime") ? Math.min(endTime, barStart - 1) : undefined,
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
       const bars = live && live.time * 1_000 === barStart && isValidCandle(live, previousClose)
         ? [...history, live].slice(-limit)
         : history;
-      if (includeTicker && (!bars.length || ticker?.symbol !== symbol)) {
+      if (includeTicker && (!bars.length || (!query.has("startTime") && !history.length) || ticker?.symbol !== symbol)) {
         throw new Error("Incomplete Bitunix chart snapshot");
       }
       return Response.json(includeTicker ? { candles: bars, ticker } : bars, {

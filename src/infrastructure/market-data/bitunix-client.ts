@@ -140,21 +140,81 @@ async function readKlines(query: KlineQuery, limit: number, interval = intervals
   return [...candles.values()].sort((a, b) => a.time - b.time).slice(-limit);
 }
 
-export async function fetchBitunixKlines(query: KlineQuery): Promise<Candle[]> {
+// A chart knows every page boundary up front. Queue the pages in one pass
+// through request() so scanner traffic cannot interleave a full queue between
+// every 200 bars. Only accept a continuous series, including the page seams.
+async function readChartWindow(query: KlineQuery, count: number, end: number): Promise<Candle[]> {
+  const step = intervalMs[query.timeframe];
+  let oldestSeen: number | undefined;
+  if (count > pageSize && end >= count * step) {
+    const pages = Array.from({ length: Math.ceil(count / pageSize) }, (_, index) => {
+      const offset = index * pageSize;
+      const size = Math.min(pageSize, count - offset);
+      const before = end - offset * step;
+      const read = () => readKlines({
+        ...query, startTime: before - size * step, endTime: before - 1,
+      }, size);
+      return { size, before, read };
+    });
+    const chunks = await Promise.all(pages.map(page => page.read()));
+    query.signal?.throwIfAborted();
+    const bars = chunks.slice().reverse().flat();
+    if (isCompleteCandleWindow(bars, count, step / 1000, end / 1000)) return bars;
+    oldestSeen = bars[0]?.time;
+    // A single truncated page should not force four healthy pages through
+    // the queue again. Always check the reassembled window across the seams.
+    const broken = pages.flatMap(({ size, before }, i) =>
+      isCompleteCandleWindow(chunks[i], size, step / 1000, before / 1000) ? [] : [i]);
+    if (broken.length === 1) {
+      const i = broken[0];
+      chunks[i] = await pages[i].read();
+      const repaired = chunks.reverse().flat();
+      if (isCompleteCandleWindow(repaired, count, step / 1000, end / 1000)) return repaired;
+      if (repaired.length) oldestSeen = Math.min(oldestSeen ?? Infinity, repaired[0].time);
+    }
+  }
+  // A short listing or an inconsistent page needs the original cursor walk.
+  // Never splice a partial parallel result into the chart or the shared cache.
+  const bars = await readKlines(query, count, undefined, end);
+  // An empty middle page can make the cursor stop early. If we have evidence
+  // of an older trade, that short suffix cannot be the start of a listing.
+  if ((oldestSeen !== undefined && (!bars.length || bars[0].time > oldestSeen))
+    || !isCompleteCandleWindow(bars, bars.length, step / 1000, end / 1000)) {
+    throw new Error("Incomplete Bitunix chart history");
+  }
+  return bars;
+}
+
+export function fetchBitunixChartKlines(query: KlineQuery): Promise<Candle[]> {
+  return loadKlines(query, true);
+}
+
+export function fetchBitunixKlines(query: KlineQuery): Promise<Candle[]> {
+  return loadKlines(query, false);
+}
+
+async function loadKlines(query: KlineQuery, chart: boolean): Promise<Candle[]> {
   query.signal?.throwIfAborted();
   const limit = Math.max(1, Math.min(1_000, Math.floor(query.limit ?? pageSize)));
+  const step = intervalMs[query.timeframe];
+  // Older chart pages use an inclusive end one millisecond before the oldest bar.
+  if (chart && query.startTime === undefined && query.endTime !== undefined && (query.endTime + 1) % step === 0) {
+    return readChartWindow(query, limit, query.endTime + 1);
+  }
   if (query.startTime !== undefined || query.endTime !== undefined) return readKlines(query, limit);
 
   const key = `${query.symbol}:${query.timeframe}`;
-  const step = intervalMs[query.timeframe];
   const bucket = Math.floor(Date.now() / step);
+  const read = (count: number, end: number) => chart
+    ? readChartWindow(query, count, end)
+    : readKlines(query, count, undefined, end);
   const cached = recentWindows.get(key);
   let candles: Candle[] | undefined;
   if (cached && cached.candles.length >= limit) {
     const elapsed = bucket - cached.bucket;
     if (elapsed === 0) return cached.candles.slice(-limit);
     if (elapsed > 0 && elapsed < pageSize) {
-      const updated = await readKlines(query, elapsed + 1, undefined, bucket * step);
+      const updated = await read(elapsed + 1, bucket * step);
       const previous = cached.candles.at(-1);
       if (previous && updated[0]?.time === previous.time && updated.length === elapsed + 1) {
         candles = [...cached.candles.slice(0, -1), ...updated].slice(-cached.candles.length);
@@ -164,11 +224,14 @@ export async function fetchBitunixKlines(query: KlineQuery): Promise<Candle[]> {
   // Larger replay requests can reuse the verified recent window instead
   // of fetching the entire tape again inside the database transaction.
   if (cached && cached.bucket === bucket && cached.candles.length < limit) {
-    const older = await readKlines(query, limit - cached.candles.length, undefined, cached.candles[0].time * 1000);
+    const older = await read(limit - cached.candles.length, cached.candles[0].time * 1000);
     const extended = older.concat(cached.candles);
     if (isCompleteCandleWindow(extended, limit, step / 1000, bucket * step / 1000)) candles = extended;
   }
-  candles ??= await readKlines(query, limit, undefined, bucket * step);
+  candles ??= await read(limit, bucket * step);
+  if (chart && !isCompleteCandleWindow(candles, candles.length, step / 1000, bucket * step / 1000)) {
+    throw new Error("Inconsistent Bitunix chart window");
+  }
 
   // Market updates can land while a shorter window is being fetched.
   // A concurrent narrow or stale response cannot evict a better cached read.

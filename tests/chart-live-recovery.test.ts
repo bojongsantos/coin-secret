@@ -74,6 +74,7 @@ function hookHarness() {
   let nextTimer = 0;
   let setupReads = 0;
   let historyReads = 0;
+  let listingReads = 0;
   let nextHistory: ((options: LoadHistoryOptions) => Promise<HistoryLoad>) | null = null;
   let nextSetup: ((signal: AbortSignal) => Promise<unknown>) | null = null;
   let plan: unknown = published(symbol);
@@ -139,7 +140,7 @@ function hookHarness() {
       },
       "@/core/application/market-data/source-selection": sources,
       "@/core/application/market-data/live-recovery": recovery,
-      "@/core/application/market-data/history-loader": { HISTORY_PAGE_SIZE: 1000, fetchListingTime: async () => null, loadHistory: async (options: LoadHistoryOptions) => { historyReads++; const loader = nextHistory; nextHistory = null; return loader ? loader(options) : { candles: [], truncated: false, fromSeconds: 0 }; } },
+      "@/core/application/market-data/history-loader": { HISTORY_PAGE_SIZE: 1000, fetchListingTime: async () => { listingReads++; return null; }, loadHistory: async (options: LoadHistoryOptions) => { historyReads++; const loader = nextHistory; nextHistory = null; return loader ? loader(options) : { candles: [], truncated: false, fromSeconds: 0 }; } },
       "@/core/application/market-data/history-plan": { estimateRangeCandles: () => 100 },
       "@/core/domain/market/exchange": exchanges,
       "@/core/domain/market/timeframe": timeframes,
@@ -183,6 +184,7 @@ function hookHarness() {
     view: () => result,
     setupReads: () => setupReads,
     historyReads: () => historyReads,
+    listingReads: () => listingReads,
     historyResponse: (callback: (options: LoadHistoryOptions) => Promise<HistoryLoad>) => { nextHistory = callback; },
     setPrice: (value: number) => { quote = value; },
     setPlan: (value: unknown) => { plan = value; },
@@ -199,6 +201,80 @@ function hookHarness() {
     stop: () => { for (const slot of slots) (slot as { cleanup?: () => void })?.cleanup?.(); },
   };
 }
+
+test("Bitunix opens the full chart without a listing probe and pages backwards only on scroll", async () => {
+  for (const timeframe of timeframes.TIMEFRAMES) {
+    const h = hookHarness();
+    const step = timeframes.TIMEFRAME_SECONDS[timeframe];
+    const plan = { ...published("ZECUSDT", timeframe), exchange: "bitunix" };
+    h.setPlan(plan);
+    const first = h.deferCandles();
+    h.switchTo(plan.symbol, timeframe);
+    const initial = Array.from({ length: 1000 }, (_, i) => candle(1_800_000_000 - (999 - i) * step));
+    first.resolve(initial);
+    await h.flush();
+    assert.equal(h.listingReads(), 0);
+    assert.equal(h.historyReads(), 0);
+    assert.deepEqual(h.reads.filter(r => r.query).map(r => r.query?.limit), [1000]);
+    assert.deepEqual(Array.from(h.view().analysis!.chartData.candles), initial);
+    assert.equal(h.view().history.loading, false);
+    assert.equal(h.view().history.reachedStart, false);
+
+    const oldest = initial[0].time;
+    const older = [candle(oldest - 2 * step), candle(oldest - step)];
+    const page = h.deferCandles();
+    const request = h.view().loadMoreHistory();
+    assert.equal(h.reads.at(-1)?.query?.endTime, oldest * 1000 - 1);
+    assert.equal(h.reads.at(-1)?.query?.startTime, undefined);
+    page.resolve(older);
+    await request;
+    await h.advance(400);
+    assert.deepEqual(Array.from(h.view().analysis!.chartData.candles), [...older, ...initial]);
+    assert.deepEqual(Array.from(h.engine.at(-1)!.candles), initial);
+    assert.deepEqual(h.engine.at(-1)?.setup, plan);
+
+    const end = h.deferCandles();
+    const lastRequest = h.view().loadMoreHistory();
+    assert.equal(h.reads.at(-1)?.query?.endTime, older[0].time * 1000 - 1);
+    end.resolve([]);
+    await lastRequest;
+    await h.flush();
+    assert.equal(h.view().history.reachedStart, true);
+    await h.view().loadMoreHistory();
+    assert.equal(h.reads.filter(r => r.query).length, 3);
+    h.stop();
+  }
+});
+
+test("a broken Bitunix history page retries at the same boundary without inventing trades", async () => {
+  const h = hookHarness();
+  h.setPlan({ ...published("ZECUSDT"), exchange: "bitunix" });
+  const oldest = 1_799_998_200;
+  const initial = [{ ...candle(oldest), open: 105 }, candle(oldest + 900), candle(oldest + 1800)];
+  const previous = { ...candle(oldest - 900), high: 105, close: 105 };
+  const first = h.deferCandles();
+  first.resolve(initial);
+  await h.flush();
+  for (const broken of [[candle(oldest - 1800)], [candle(oldest - 2700), previous], [candle(oldest - 900)]]) {
+    const page = h.deferCandles();
+    const request = h.view().loadMoreHistory();
+    page.resolve(broken);
+    await request;
+    await h.flush();
+    assert.ok(h.view().history.error);
+    assert.equal(h.view().history.reachedStart, false);
+    assert.deepEqual(Array.from(h.view().analysis!.chartData.candles), initial);
+  }
+  const recovery = h.deferCandles();
+  h.view().retry();
+  recovery.resolve([previous]);
+  await h.advance(400);
+  assert.equal(h.view().history.error, null);
+  assert.deepEqual(Array.from(h.view().analysis!.chartData.candles), [previous, ...initial]);
+  const pages = h.reads.filter(r => r.query?.startTime === undefined && r.query?.endTime !== undefined);
+  assert.deepEqual(pages.map(r => r.query?.endTime), Array(4).fill(oldest * 1000 - 1));
+  h.stop();
+});
 
 test("a fresh Bitunix ticker with only closed bars keeps the plan but waits for the current candle", async () => {
   const h = hookHarness();

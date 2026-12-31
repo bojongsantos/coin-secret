@@ -16,26 +16,28 @@ const closed = { time: 900, close: 6 };
 const live = { time: 1800, open: 7, high: 8, low: 6.5, close: 7, volume: 50 };
 const snapshot = "&timeframe=15m&includeTicker=1";
 
-function setup(failure?: "candles" | "ticker" | "empty", current = live, previous = closed) {
+function setup(failure?: "candles" | "ticker" | "empty" | "onlyLive", current = live, previous = closed) {
   const signals: AbortSignal[] = [];
   const dependencies: Record<string, unknown> = {
     "@/core/application/rate-limit/fixed-window": limits,
     "@/core/domain/market/symbol": symbols,
     "@/core/domain/market/timeframe": timeframes,
     "@/core/domain/market/candles": candles,
-    "@/infrastructure/market-data/bitunix-client": { bitunixMarketData: {
-      async fetchKlines({ signal }: { signal: AbortSignal }) {
+    "@/infrastructure/market-data/bitunix-client": {
+      async fetchBitunixChartKlines({ signal }: { signal: AbortSignal }) {
         signals.push(signal);
         if (failure === "candles") throw new Error("candles failed");
-        return failure === "empty" ? [] : [previous];
+        return failure === "empty" || failure === "onlyLive" ? [] : [previous];
       },
-      async fetchTicker24h(symbol: string, signal: AbortSignal) {
-        signals.push(signal);
-        assert.equal(symbol, ticker.symbol);
-        if (failure === "ticker") throw new Error("ticker failed");
-        return ticker;
+      bitunixMarketData: {
+        async fetchTicker24h(symbol: string, signal: AbortSignal) {
+          signals.push(signal);
+          assert.equal(symbol, ticker.symbol);
+          if (failure === "ticker") throw new Error("ticker failed");
+          return ticker;
+        },
       },
-    } },
+    },
     "@/infrastructure/market-data/bitunix-live-candle": {
       readBitunixLiveCandle: async () => failure === "empty" ? undefined : current,
     },
@@ -79,7 +81,7 @@ test("snapshot requires a valid timeframe and never returns partial data", async
   assert.equal((await get("&includeTicker=1")).status, 400);
   assert.equal((await get("&timeframe=5m&includeTicker=1")).status, 400);
   assert.equal(signals.length, 0);
-  for (const failure of ["ticker", "candles", "empty"] as const) {
+  for (const failure of ["ticker", "candles", "empty", "onlyLive"] as const) {
     const result = await setup(failure).get(snapshot);
     assert.equal(result.status, 503);
     assert.equal(result.headers.get("cache-control"), "no-store");

@@ -93,6 +93,15 @@ export function appendVerifiedMinutes(
 export function verifiedHistory(
   candles: Candle[], plan: SetupPlan, publishedAt: number, timeframe: Timeframe, minutes: Candle[],
 ): Candle[] | null {
+  const evidence = inspectHistory(candles, plan, publishedAt, timeframe, minutes);
+  return Array.isArray(evidence) ? evidence : null;
+}
+
+/** A publication-minute overlap can leave the result unknowable even
+ * after every possible path has ended. It is never proof of a fill or exit. */
+export function inspectHistory(
+  candles: Candle[], plan: SetupPlan, publishedAt: number, timeframe: Timeframe, minutes: Candle[],
+): Candle[] | null | "closed-unresolved" {
   const step = TIMEFRAME_SECONDS[timeframe];
   if (!Number.isFinite(publishedAt) || !candles.length || candles[0].time > publishedAt) return null;
   if (candles.some((bar, index) => bar.time + step > publishedAt &&
@@ -103,6 +112,7 @@ export function verifiedHistory(
   const byTime = new Map(minutes.map((minute) => [minute.time, minute]));
   if (byTime.size !== minutes.length) return null;
   const tape: Candle[] = [];
+  let publicationOverlap = false;
   for (const bar of candles) {
     if (!windows.has(bar.time)) {
       tape.push(bar);
@@ -115,7 +125,7 @@ export function verifiedHistory(
       if (!minute || !isValidCandle(minute, tape.at(-1)?.close)) return null;
       if (time === bar.time && minute.open !== bar.open) return null;
       if (time + 60 === bar.time + step && minute.close !== bar.close) return null;
-      if (straddlesDecision(minute, plan, publishedAt)) return null;
+      if (straddlesDecision(minute, plan, publishedAt)) publicationOverlap = true;
       high = Math.max(high, minute.high);
       low = Math.min(low, minute.low);
       tape.push(minute);
@@ -123,5 +133,17 @@ export function verifiedHistory(
     if (high !== bar.high || low !== bar.low) return null;
   }
 
+  if (publicationOverlap) {
+    // Require an entire subsequent closed bar on the far side of SL or TP2.
+    // An unfilled order is no longer valid there, and an open trade has
+    // already exited. A wick, live quote or missing minute is insufficient.
+    const long = plan.direction === "long";
+    if (!(long ? plan.stopLoss < plan.entry && plan.entry < plan.target1 && plan.target1 < plan.target2
+      : plan.stopLoss > plan.entry && plan.entry > plan.target1 && plan.target1 > plan.target2)) return null;
+    const beyondExit = candles.some(bar => bar.time > publishedAt && bar.volume > 0 && (long
+      ? bar.high < plan.stopLoss || bar.low > plan.target2
+      : bar.low > plan.stopLoss || bar.high < plan.target2));
+    return beyondExit ? "closed-unresolved" : null;
+  }
   return unambiguous(tape, plan, publishedAt);
 }

@@ -53,6 +53,8 @@ export interface ActiveSetupPort {
    * is not a new setup — it is the old one reopened.
    */
   loadRetiredZones(symbols: string[], signal?: AbortSignal): Promise<RetiredZone[]>;
+  /** Fenced scanner only. Preserve the original row without claiming an outcome. */
+  archiveUnresolved?(setup: ActiveSetup, signal: AbortSignal): Promise<boolean>;
   /**
    * Records new setups and status changes.
    *

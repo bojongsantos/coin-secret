@@ -156,6 +156,21 @@ export function createActiveSetupStore(
     }));
   },
 
+  async archiveUnresolved(setup, signal) {
+    signal.throwIfAborted();
+    const signature = setupSignature(setup);
+    const version = observed.get(signature);
+    if (!transactional || !version || version.status !== "Limit Order" || setup.status !== version.status
+      || setup.exchange !== "bitunix" || !setup.publishedAt) return false;
+    const saved = await database.trackedSetup.updateMany({
+      where: { signature, exchange: setup.exchange, archivedAt: null, resultAt: null,
+        status: version.status, updatedAt: version.updatedAt, firstSeenAt: new Date(Math.round(setup.publishedAt * 1000)) },
+      data: { archivedAt: new Date(), archiveReason: "publication_minute_ambiguous_beyond_exit" },
+    });
+    signal.throwIfAborted();
+    return saved.count === 1;
+  },
+
   async persist(setups: ActiveSetup[], signal?: AbortSignal): Promise<void> {
     signal?.throwIfAborted();
     const bySlot = new Map<string, ActiveSetup[]>();

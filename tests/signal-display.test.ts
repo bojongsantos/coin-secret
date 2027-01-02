@@ -30,6 +30,31 @@ test("published Bitunix rows stay discoverable without raising confidence or exp
   assert.deepEqual(includeBitunixPreview([bitunix, ...legacy], 2), [bitunix, legacy[0]]);
 });
 
+test("free previews put verified rows first on both sides while preserving totals and the full board", () => {
+  const pending = [90, 86, 77].map(confidence => ({ confidence, exchange: "bitunix" as const, verificationPending: true }));
+  const verified = [63, 69, 44, 57].map(confidence => ({ confidence, exchange: "bitunix" as const }));
+  const scan = {
+    demand: [...pending, ...verified],
+    supply: [pending[2], verified[1], pending[0], verified[2]],
+  };
+  const free = visibleSignalsFor(scan, false);
+  assert.deepEqual(free.demand, verified.slice(0, 3));
+  assert.deepEqual(free.supply, [verified[1], verified[2], pending[2]]);
+  assert.equal(free.demandTotal, 7);
+  assert.equal(free.supplyTotal, 4);
+  const pro = visibleSignalsFor(scan, true);
+  assert.deepEqual(pro.demand, [...pending, ...verified]);
+  assert.deepEqual(pro.supply, [pending[2], verified[1], pending[0], verified[2]]);
+});
+
+test("a pending Bitunix plan cannot displace a verified legacy row in the free preview", () => {
+  const verified = [91, 72, 58].map(confidence => ({ confidence, exchange: "binance" as const }));
+  const pending = { confidence: 90, exchange: "bitunix" as const, verificationPending: true };
+  assert.deepEqual(includeBitunixPreview([...verified, pending], 3), verified);
+  assert.deepEqual(includeBitunixPreview([pending, ...verified], 3), verified);
+  assert.deepEqual(includeBitunixPreview([pending], 3), [pending]);
+});
+
 test("filtering keeps the original order", () => {
   // The tables sort by volume before this runs; reordering here would quietly
   // undo that.

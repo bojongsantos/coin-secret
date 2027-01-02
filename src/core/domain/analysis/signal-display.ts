@@ -20,13 +20,16 @@ export const FREE_VISIBLE_SIGNALS = 3;
 interface Scored {
   confidence: number;
   exchange?: MarketExchange | null;
+  verificationPending?: boolean;
 }
 
-/** Keep the display limit and include one Bitunix plan when available. */
+/** Keep volume order within each group. Pending rows only fill spare slots. */
 export function includeBitunixPreview<T extends Scored>(hits: readonly T[], limit: number): T[] {
-  const visible = hits.slice(0, limit);
+  const verified = hits.filter(hit => !hit.verificationPending);
+  const candidates = verified.length >= limit ? verified : verified.concat(hits.filter(hit => hit.verificationPending));
+  const visible = candidates.slice(0, limit);
   if (visible.length === 0 || visible.some((hit) => hit.exchange === "bitunix")) return visible;
-  const bitunix = hits.find((hit) => hit.exchange === "bitunix");
+  const bitunix = candidates.find((hit) => hit.exchange === "bitunix");
   return bitunix ? [...visible.slice(0, -1), bitunix] : visible;
 }
 

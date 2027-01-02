@@ -41,6 +41,27 @@ const cache: BitunixCache = shared.coinSecretBitunix ??= {
 };
 const { recentWindows, failedWindows, minuteWindows } = cache;
 const recentWindowCapacity = 900;
+
+// The Node scanner checkpoints closed bars only. A disk read must never
+// replace newer in-process history or supply the open candle.
+export function closedBitunixWindow(symbol: string, timeframe: Timeframe, count: number, end: number) {
+  const current = recentWindows.get(`${symbol}:${timeframe}`);
+  if (!current || current.bucket * intervalMs[timeframe] !== end * 1000 || current.candles.length < count) return;
+  return current.candles.slice(-count);
+}
+
+export function seedBitunixWindow(symbol: string, timeframe: Timeframe, end: number, candles: Candle[]) {
+  const step = intervalMs[timeframe] / 1000;
+  const bucket = end / step;
+  if (!Number.isSafeInteger(bucket) || end * 1000 > Date.now() || !candles.length ||
+    !isCompleteCandleWindow(candles, candles.length, step, end)) return false;
+  const key = `${symbol}:${timeframe}`;
+  const current = recentWindows.get(key);
+  if (current && current.bucket >= bucket) return false;
+  if (!current && recentWindows.size >= recentWindowCapacity) return false;
+  recentWindows.set(key, { bucket, candles });
+  return true;
+}
 export function setFourHourReady() { cache.fourHourReady = true; }
 
 export function recordWindowRead(symbol: string, timeframe: Timeframe, ready: boolean) {
@@ -254,8 +275,25 @@ export async function fetchBitunixUsdtSymbols(signal?: AbortSignal): Promise<str
   return [...symbols];
 }
 
-// Never request the forming candle as evidence. Bound memory and reuse the
-// identical closed window across replay, archive and multiple timeframes.
+// All scanner tails start on a 15m, 1H or 4H boundary. A wider window can
+// already contain a shorter tail, or just the new minutes of an older one.
+// Check fixed keys, not the entire history cache for every active setup.
+function coveredMinutes(symbol: string, start: number, end: number) {
+  for (const step of [900, 3600, 14400]) {
+    const base = start - start % step;
+    const bars = minuteWindows.get(`${symbol}:${base}`);
+    if (bars && base + bars.length * 60 >= end) {
+      return bars.slice((start - base) / 60, (end - base) / 60);
+    }
+  }
+}
+
+type MinuteRead = { start: number; end: number; result: Promise<Candle[]> };
+const minuteReads = new WeakMap<AbortSignal, Map<string, MinuteRead>>();
+const noCallerSignal = new AbortController().signal;
+
+// Never request the forming candle as evidence. Only share in-flight reads
+// within one cancellation scope. Completed candles can be reused by everyone.
 export async function fetchBitunixMinutes(symbol: string, start: number, end: number, signal?: AbortSignal): Promise<Candle[]> {
   signal?.throwIfAborted();
   if (![start, end].every((t) => Number.isSafeInteger(t) && t % 60 === 0)
@@ -264,17 +302,42 @@ export async function fetchBitunixMinutes(symbol: string, start: number, end: nu
   const cached = minuteWindows.get(key);
   const count = (end - start) / 60;
   if (cached && cached.length >= count) return cached.slice(0, count);
-  // Reuse the closed prefix when a live 4H window advances by a few minutes.
   const offset = cached?.length ?? 0;
-  const suffix = await readKlines({
-    symbol, timeframe: "15m", startTime: (start + offset * 60) * 1000, endTime: end * 1000 - 1, signal,
-  }, count - offset, { interval: "1m" });
-  if (!isCompleteCandleWindow(suffix, count - offset, 60, end, cached?.at(-1)?.close)) return [];
-  const bars = cached ? cached.concat(suffix) : suffix;
-  const latest = minuteWindows.get(key);
-  if (!latest && minuteWindows.size >= 768) minuteWindows.delete(minuteWindows.keys().next().value!);
-  if (!latest || latest.length < bars.length) minuteWindows.set(key, bars);
-  return bars;
+  const from = start + offset * 60;
+  function complete(suffix: Candle[]) {
+    signal?.throwIfAborted();
+    // A carried open valid in the original window must also agree with
+    // the preceding close of this particular replay.
+    if (!isCompleteCandleWindow(suffix, count - offset, 60, end, cached?.at(-1)?.close)) return [];
+    const bars = cached ? cached.concat(suffix) : suffix;
+    const latest = minuteWindows.get(key);
+    if (!latest && minuteWindows.size >= 768) minuteWindows.delete(minuteWindows.keys().next().value!);
+    if (!latest || latest.length < bars.length) minuteWindows.set(key, bars);
+    return bars;
+  }
+  const scope = signal ?? noCallerSignal;
+  const pending = minuteReads.get(scope) ?? new Map<string, MinuteRead>();
+  const active = pending.get(symbol);
+  let covered = coveredMinutes(symbol, from, end);
+  if (!covered && active && active.start <= from && active.end >= end) {
+    const bars = await active.result;
+    if (!bars.length) return [];
+    covered = bars.slice((from - active.start) / 60, (end - active.start) / 60);
+  }
+  if (covered) {
+    const joined = complete(covered);
+    if (joined.length) return joined;
+    // A mismatch at a carried open needs a fresh suffix from the venue.
+    // Never keep retrying the same incompatible cache entries forever.
+  }
+  const result = readKlines({
+    symbol, timeframe: "15m", startTime: from * 1000, endTime: end * 1000 - 1, signal,
+  }, count - offset, { interval: "1m" }).then(complete);
+  const read = { start, end, result };
+  minuteReads.set(scope, pending);
+  pending.set(symbol, read);
+  try { return await result; }
+  finally { if (pending.get(symbol) === read) pending.delete(symbol); }
 }
 
 async function readTicker(symbol: string, signal?: AbortSignal, foreground = false) {

@@ -21,6 +21,7 @@ interface StoredSetup extends ActiveSetup {
   id?: string;
   archivedAt?: Date | null;
   archiveReason?: string | null;
+  resultAt?: Date | null;
   updatedAt?: Date;
 }
 
@@ -82,9 +83,13 @@ function fixture(initial: StoredSetup[] = [], failure?: Error, wait?: (signature
           return true;
         }) : selected;
       },
-      updateMany: ({ where, data }: { where: { signature: string; exchange: string | null; archivedAt: null; status: string | { notIn: string[] }; updatedAt?: Date }; data: Pick<ActiveSetup, "status" | "zoneBaseTime"> }) => query(where.signature, "update", () => {
+      updateMany: ({ where, data }: { where: { signature: string; exchange: string | null; archivedAt: null;
+        status: string | { notIn: string[] }; updatedAt?: Date; firstSeenAt?: Date; resultAt?: null };
+        data: Partial<StoredSetup> }) => query(where.signature, "update", () => {
         const row = rows.get(where.signature);
-        if (!row || row.archivedAt || (row.exchange ?? null) !== where.exchange
+        if (!row || (where.archivedAt === null && row.archivedAt) || (row.exchange ?? null) !== where.exchange
+          || (where.resultAt === null && row.resultAt)
+          || (where.firstSeenAt && Math.round((row.publishedAt ?? 0) * 1000) !== where.firstSeenAt.getTime())
           || (typeof where.status === "string" ? row.status !== where.status : where.status.notIn.includes(row.status))
           || (where.updatedAt && (row.updatedAt?.getTime() ?? 0) !== where.updatedAt.getTime())) return { count: 0 };
         Object.assign(row, data);
@@ -327,6 +332,44 @@ test("archived legacy plans leave the active board and retire their zone without
   assert.deepEqual(retired.map((row) => row.zoneBaseTime), [archived.zoneBaseTime, terminal.zoneBaseTime]);
   assert.deepEqual(fixtureData.rows.get(setupSignature(archived)), archived);
   assert.deepEqual(fixtureData.rows.get(setupSignature(terminal)), terminal);
+});
+
+test("only the fenced reader can archive its unresolved Bitunix limit without inventing an outcome", async () => {
+  const base = Math.floor(Date.now() / 1000) - 9000;
+  const limit = { ...setup("BTCUSDT", base, "Limit Order"), exchange: "bitunix" as const, publishedAt: base + 950.123 };
+  const f = fixture([limit]);
+  const store = f.transaction();
+  const signal = new AbortController().signal;
+  assert.equal(await f.store.archiveUnresolved!(limit, signal), false);
+  assert.equal(await store.archiveUnresolved!(limit, signal), false);
+  const [observed] = await store.loadActive([limit.symbol]);
+  for (const changed of [{ status: "Filled" }, { exchange: "binance" as const }, { publishedAt: undefined }]) {
+    assert.equal(await store.archiveUnresolved!({ ...observed, ...changed }, signal), false);
+  }
+  await assert.rejects(store.archiveUnresolved!(observed, AbortSignal.abort()), { name: "AbortError" });
+  assert.deepEqual(f.events, []);
+  assert.equal(await store.archiveUnresolved!(observed, signal), true);
+  const saved = f.rows.get(setupSignature(limit))!;
+  assert.ok(saved.archivedAt instanceof Date);
+  assert.equal(saved.archiveReason, "publication_minute_ambiguous_beyond_exit");
+  assert.equal(saved.resultAt, undefined);
+  assert.deepEqual({ ...saved }, { ...limit, updatedAt: saved.updatedAt, archivedAt: saved.archivedAt, archiveReason: saved.archiveReason });
+  assert.equal((await store.loadActive([limit.symbol])).length, 0);
+  assert.equal((await store.loadRetiredZones([limit.symbol]))[0].zoneBaseTime, base);
+});
+
+test("an unresolved archive loses to concurrent capture, publication or archival changes", async () => {
+  const limit = { ...setup("BTCUSDT", 1000, "Limit Order"), exchange: "bitunix" as const, publishedAt: 2000.123 };
+  for (const change of [{ status: "Running" }, { updatedAt: new Date(1) }, { resultAt: new Date() },
+    { archivedAt: new Date(), archiveReason: "manual" }, { publishedAt: 2000.124 }]) {
+    const f = fixture([limit]);
+    const store = f.transaction();
+    const [observed] = await store.loadActive([limit.symbol]);
+    const saved = f.rows.get(setupSignature(limit))!;
+    Object.assign(saved, change);
+    assert.equal(await store.archiveUnresolved!(observed, new AbortController().signal), false);
+    assert.deepEqual(saved, { ...limit, ...change });
+  }
 });
 
 test("a stale scan cannot reactivate or assign a new outcome to an archived signature", async () => {

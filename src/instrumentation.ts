@@ -7,6 +7,7 @@ export async function register() {
   // Keep the Node-only database driver out of the Edge instrumentation bundle.
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { startScanner } = await import("@/infrastructure/monitoring/scanner-clock");
-    startScanner();
+    const { createScannerWindows } = await import("@/infrastructure/monitoring/scanner-windows");
+    startScanner(createScannerWindows(".next/cache/coinsecret"));
   }
 }

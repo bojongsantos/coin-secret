@@ -1,6 +1,6 @@
 import type { ActiveSetup } from "@/core/application/ports/active-setup-port";
 import type { MarketDataPort } from "@/core/application/ports/market-data-port";
-import { appendVerifiedMinutes, evidenceWindows, verifiedHistory as verify } from "@/core/domain/analysis/setup-evidence";
+import { appendVerifiedMinutes, evidenceWindows, inspectHistory } from "@/core/domain/analysis/setup-evidence";
 import { TIMEFRAME_SECONDS } from "@/core/domain/market/timeframe";
 import type { Candle } from "@/core/domain/models";
 
@@ -9,6 +9,11 @@ type Plan = Pick<ActiveSetup, "symbol" | "publishedAt" | "timeframe" | "directio
 /** Empty tape deliberately defers a decision. The dashboard retains the
  * last persisted plan. Chart candles are never mutated by the finer replay. */
 export async function verifiedHistory(source: MarketDataPort, history: Candle[], plan: Plan, signal?: AbortSignal): Promise<Candle[]> {
+  const tape = await inspectPublishedHistory(source, history, plan, signal);
+  return Array.isArray(tape) ? tape : [];
+}
+
+export async function inspectPublishedHistory(source: MarketDataPort, history: Candle[], plan: Plan, signal?: AbortSignal): Promise<Candle[] | "closed-unresolved"> {
   if (!source.fetchMinutes || !plan.publishedAt || !history.length) return history;
   const { publishedAt, symbol, timeframe } = plan;
   const step = TIMEFRAME_SECONDS[timeframe];
@@ -19,7 +24,8 @@ export async function verifiedHistory(source: MarketDataPort, history: Candle[],
   for (const time of evidenceWindows(history, plan, publishedAt, timeframe)) {
     minutes.push(...await source.fetchMinutes(symbol, time, time + step, signal));
   }
-  const replay = verify(history, plan, publishedAt, timeframe, minutes);
+  const replay = inspectHistory(history, plan, publishedAt, timeframe, minutes);
+  if (replay === "closed-unresolved") return replay;
   if (!replay) return [];
   if (start === end) return replay;
   const tail = await source.fetchMinutes(symbol, start, end, signal);

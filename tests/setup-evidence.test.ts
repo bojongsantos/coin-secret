@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appendVerifiedMinutes, evidenceWindows, verifiedHistory } from "@/core/domain/analysis/setup-evidence";
+import { appendVerifiedMinutes, evidenceWindows, inspectHistory, verifiedHistory } from "@/core/domain/analysis/setup-evidence";
 import { traceSetupLifecycle, type SetupPlan } from "@/core/domain/analysis/setup-lifecycle";
 import { detectSupplyDemand, readPublishedSetup } from "@/core/domain/analysis/supply-demand";
 import { TIMEFRAME_SECONDS } from "@/core/domain/market/timeframe";
@@ -25,7 +25,27 @@ for (const direction of ["long", "short"] as const) {
   const mirror = (n: number) => direction === "long" ? n : 200 - n;
   const plan = { direction, entry: 100, target1: mirror(110), target2: mirror(120), stopLoss: mirror(90) };
   const tape = (bars: Candle[]) => bars.map(c => direction === "long" ? c :
-    bar(c.time, mirror(c.high), mirror(c.low), mirror(c.close), mirror(c.open)));
+    { ...bar(c.time, mirror(c.high), mirror(c.low), mirror(c.close), mirror(c.open)), volume: c.volume });
+
+  test(`${direction} unresolved publication frees a slot only past a full confirmed exit, without asserting a result`, () => {
+    const minutes = candles(start);
+    minutes[1] = bar(start + 60, 99);
+    const coarse = [...before, aggregate(minutes)];
+    const inspect = (after: Candle, evidence = minutes) =>
+      inspectHistory(tape([...coarse, after]), plan, published, "15m", tape(evidence));
+    const next = start + 900;
+    for (const closed of [bar(next, 80, 89, 85, 88), bar(next, 121, 125, 124, 122)]) {
+      assert.equal(inspect(closed), "closed-unresolved");
+      assert.equal(verifiedHistory(tape([...coarse, closed]), plan, published, "15m", tape(minutes)), null);
+      assert.equal(inspect(closed, minutes.slice(0, -1)), null);
+      assert.equal(inspect(closed, minutes.map((b, i) => i === 5 ? { ...b, high: 130 } : b)), null);
+      assert.equal(inspect({ ...closed, time: next + 900 }), null);
+      assert.equal(inspect({ ...closed, volume: 0 }), null);
+    }
+    assert.equal(inspect(bar(next)), null);
+    assert.equal(inspect(bar(next, 89, 98, 92, 96)), null);
+    assert.equal(inspect(bar(next, 118, 121, 119, 119)), null);
+  });
 
   for (const tf of ["15m", "1H", "4H"] as const) {
     test(`${tf} ${direction} verifies publication-bar entry and later targets without pre-publication wicks`, () => {

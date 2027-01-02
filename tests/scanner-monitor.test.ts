@@ -95,8 +95,9 @@ test("server scanner is singleton, realigns after slow failures and pauses for a
   assert.equal(feeds, 1);
   assert.equal(timers.length, 1);
   await timers.shift()!.work();
-  assert.equal((clock + timers[0].delay) % 60_000, 5_000);
+  assert.equal(timers[0].delay, 15_000);
   await timers.shift()!.work();
+  assert.equal((clock + timers[0].delay) % 60_000, 5_000);
   env.COINSECRET_MIGRATION_PAUSED = "1";
   await timers.shift()!.work();
   assert.equal(calls, 2);

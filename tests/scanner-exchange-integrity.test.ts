@@ -195,6 +195,51 @@ test("an unreadable published base is unavailable without retiring or substituti
   assert.equal(held.status, original.status);
 });
 
+test("only a successful fenced archive frees an ambiguous Bitunix limit, with replacement deferred one sweep", async (t) => {
+  const end = 1_800_000_000;
+  t.mock.timers.enable({ apis: ["Date"], now: end * 1000 });
+  const history = tape(2, 274).map((bar, i, all) => ({ ...bar, time: end - (all.length - i) * 900 }));
+  const publication = { ...history[1], open: 101, high: 102, low: 99, close: 101 };
+  history[1] = publication;
+  history[2] = { ...history[2], open: 88, high: 89, low: 87, close: 88 };
+  const minutes = Array.from({ length: 15 }, (_, i) => ({ ...publication, time: publication.time + i * 60 }));
+  const limit: ActiveSetup = {
+    symbol: "BTCUSDT", timeframe: "15m", direction: "long", entry: 100, stopLoss: 90, target1: 110, target2: 120,
+    confidence: 70, zoneTop: 100, zoneBottom: 95, zoneBaseTime: history[0].time,
+    status: "Limit Order", exchange: "bitunix", publishedAt: publication.time + 30,
+  };
+  const feed = source("bitunix", history.at(-1)!.close, undefined, history);
+  feed.marketData.fetchMinutes = async () => minutes;
+  const market = gateway([feed]);
+  const unlocked = store();
+  await runSdScan(market, [limit.symbol], unlocked);
+  assert.ok(unlocked.writes.some(row => row.timeframe === "15m"), "the same tape offers a new plan when unlocked");
+
+  for (const mode of ["archive", "race", "read-only", "filled", "incomplete"] as const) {
+    const held = mode === "filled" ? { ...limit, status: "Filled" } : limit;
+    const persisted = store([held]);
+    const attempts: ActiveSetup[] = [];
+    feed.marketData.fetchMinutes = async () => mode === "incomplete" ? minutes.slice(1) : minutes;
+    if (mode !== "read-only") persisted.activeSetups.archiveUnresolved = async (plan, signal) => {
+      signal.throwIfAborted();
+      attempts.push(plan);
+      return mode === "archive";
+    };
+    const board = await runSdScan(market, [limit.symbol], persisted);
+    assert.deepEqual(board.errors, [], mode);
+    assert.deepEqual(attempts, mode === "archive" || mode === "race" ? [limit] : [], mode);
+    assert.deepEqual(persisted.writes.map(row => row.timeframe), ["1H"], mode);
+    const rows = [...board.demand, ...board.supply].filter(row => row.timeframe === "15m");
+    if (mode === "archive") assert.deepEqual(rows, []);
+    else {
+      assert.equal(rows.length, 1, mode);
+      assert.equal(rows[0].verificationPending, true, mode);
+      assert.equal(rows[0].status, held.status, mode);
+      assert.equal(rows[0].zoneBaseTime, held.zoneBaseTime, mode);
+    }
+  }
+});
+
 test("a prepared Bitunix feed can publish all three windows and rejects a passed entry", async () => {
   const history = tape(2, 274);
   const feed = source("bitunix", history.at(-1)!.close, undefined, history);

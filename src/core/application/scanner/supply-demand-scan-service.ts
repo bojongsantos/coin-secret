@@ -17,7 +17,7 @@ import {
   type SdResult,
 } from "@/core/domain/analysis/supply-demand";
 import type { MarketTicker, SetupDirection, Timeframe } from "@/core/domain/models";
-import { verifiedHistory } from "@/core/application/market-data/verified-history";
+import { inspectPublishedHistory } from "@/core/application/market-data/verified-history";
 import { mapConcurrent } from "@/shared/lib/async";
 
 /** The timeframe a symbol's sparkline and 24h figures are drawn from. */
@@ -169,6 +169,7 @@ export async function runSdScan(
   const demand: SdScanHit[] = [];
   const supply: SdScanHit[] = [];
   const changed: ActiveSetup[] = [];
+  const unresolved: { held: ActiveSetup; hit: SdScanHit }[] = [];
   const offers: { candidate: ActiveSetup; hit: SdScanHit }[] = [];
 
   const active = new Map(stored.map((entry) => [`${entry.symbol}|${entry.timeframe}`, entry]));
@@ -284,7 +285,16 @@ export async function runSdScan(
               preserve();
               continue;
             }
-            const candles = await verifiedHistory(pinnedData, history, held, deadline);
+            const candles = await inspectPublishedHistory(pinnedData, history, held, deadline);
+            if (candles === "closed-unresolved") {
+              // Only the publication owner can free the slot. Defer any new
+              // offer to the next sweep, after the archive has committed.
+              if (held.exchange === "bitunix" && held.status === "Limit Order" && options.activeSetups?.archiveUnresolved) {
+                unresolved.push({ held, hit: { ...toHit({ ...held, zoneType: held.direction === "long" ? "demand" : "supply",
+                  strength: "tested", zones: 1 }, ticker), verificationPending: true } });
+              } else preserve();
+              continue;
+            }
             if (!candles.length) {
               preserve();
               continue;
@@ -367,6 +377,11 @@ export async function runSdScan(
   marketComplete();
 
   const persistComplete = stage("persist");
+  for (const { held, hit } of unresolved) {
+    if (!await options.activeSetups?.archiveUnresolved?.(held, deadline)) {
+      (signalBucket(hit) === "demand" ? demand : supply).push(hit);
+    }
+  }
   if (options.activeSetups && changed.length > 0) {
     await options.activeSetups.persist(changed, deadline);
   }
